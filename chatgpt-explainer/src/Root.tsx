@@ -5,9 +5,18 @@ import { TOTAL } from "./lib";
 import { SaasPromo } from "./saas/SaasPromo";
 import { StoryPromo } from "./story/StoryPromo";
 import { StoryBiz } from "./biz/StoryBiz";
+import { StoryBiz2, BIZ2_SECONDS } from "./biz2/StoryBiz2";
 
 export const RemotionRoot: React.FC = () => (
   <>
+    <Composition
+      id="StoryBiz2"
+      component={StoryBiz2}
+      durationInFrames={Math.round(BIZ2_SECONDS * 60)}
+      fps={60}
+      width={1080}
+      height={1920}
+    />
     <Composition
       id="StoryBiz"
       component={StoryBiz}
