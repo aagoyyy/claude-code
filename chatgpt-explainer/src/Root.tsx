@@ -4,9 +4,18 @@ import { Explainer } from "./Explainer";
 import { TOTAL } from "./lib";
 import { SaasPromo } from "./saas/SaasPromo";
 import { StoryPromo } from "./story/StoryPromo";
+import { StoryBiz } from "./biz/StoryBiz";
 
 export const RemotionRoot: React.FC = () => (
   <>
+    <Composition
+      id="StoryBiz"
+      component={StoryBiz}
+      durationInFrames={1350}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
     <Composition
       id="SaasStory"
       component={StoryPromo}

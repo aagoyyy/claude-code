@@ -8,33 +8,33 @@ import {
 } from "remotion";
 import { prog } from "../saas/Dashboard";
 
-const FONT = "Inter, 'Helvetica Neue', Arial, sans-serif";
-const V = "#8b6cff";
-const CY = "#22d3ee";
-const GR = "#34e5a0";
-const PK = "#ff4d6d";
-const AM = "#ffb547";
-const DIM = "rgba(255,255,255,0.62)";
+export const FONT = "Inter, 'Helvetica Neue', Arial, sans-serif";
+export const V = "#8b6cff";
+export const CY = "#22d3ee";
+export const GR = "#34e5a0";
+export const PK = "#ff4d6d";
+export const AM = "#ffb547";
+export const DIM = "rgba(255,255,255,0.62)";
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
-const usePop = (delay: number, damping = 200) => {
+export const usePop = (delay: number, damping = 200) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   return spring({ frame: f - delay, fps, config: { damping } });
 };
 
-const Sc: React.FC<{ a: number; b: number; children: React.ReactNode }> = ({
-  a,
-  b,
-  children,
-}) => {
+export const Sc: React.FC<{
+  a: number;
+  b: number;
+  children: React.ReactNode;
+}> = ({ a, b, children }) => {
   const f = useCurrentFrame();
   if (f < a || f >= b) return null;
   const o = interpolate(f, [a, a + 10, b - 10, b], [0, 1, 1, 0], clamp);
   return <AbsoluteFill style={{ opacity: o }}>{children}</AbsoluteFill>;
 };
 
-const Orb: React.FC<{
+export const Orb: React.FC<{
   x: number;
   y: number;
   s: number;
@@ -59,7 +59,10 @@ const Orb: React.FC<{
   );
 };
 
-const Check: React.FC<{ size: number; color: string }> = ({ size, color }) => (
+export const Check: React.FC<{ size: number; color: string }> = ({
+  size,
+  color,
+}) => (
   <svg width={size} height={size} viewBox="0 0 24 24">
     <path
       d="M5 12.5l4.5 4.5L19 7.5"
@@ -72,7 +75,7 @@ const Check: React.FC<{ size: number; color: string }> = ({ size, color }) => (
   </svg>
 );
 
-const GradText: React.FC<{
+export const GradText: React.FC<{
   children: React.ReactNode;
   from?: string;
   to?: string;
@@ -89,7 +92,7 @@ const GradText: React.FC<{
   </span>
 );
 
-const Big: React.FC<{
+export const Big: React.FC<{
   delay: number;
   size?: number;
   children: React.ReactNode;
