@@ -1,0 +1,92 @@
+{
+ "treaty": {
+  "id": "200204447",
+  "title": "Vreede-handelingh tot Breda, gesloten op den XXXI July, ende geratificeert inde Kamer van Conferentie, dor de Gevolmachtighden van hare Koninckl. May.stn van Groot-Brittannien, Vranckryck, Deenmarcken en hare Hooghm. de H.rn Staten Generael op den 24 Augusti 1667",
+  "objnum": "RP-P-OB-55.169",
+  "maker": null,
+  "date": "1667",
+  "license": "Public Domain",
+  "source": "https://id.rijksmuseum.nl/200204447"
+ },
+ "medal_gb": {
+  "id": "20018213",
+  "title": "Vrede van Breda, ter ere van Karel II, koning van Engeland",
+  "objnum": "NG-VG-1-976",
+  "maker": "Jean Roëttiers",
+  "date": "1667",
+  "license": "Public Domain",
+  "source": "https://id.rijksmuseum.nl/20018213"
+ },
+ "medal_nl": {
+  "id": "20018225",
+  "title": "Vrede van Breda (1667)",
+  "objnum": "NG-VG-1-1016",
+  "maker": "Johannes Lutma (1624-1689)",
+  "date": "1669",
+  "license": "Public Domain",
+  "source": "https://id.rijksmuseum.nl/20018225"
+ },
+ "worldmap": {
+  "id": "200456375",
+  "title": "Wereldkaart met decoratieve randen",
+  "objnum": "RP-P-1958-66",
+  "maker": "Johannes Willemszoon Blaeu",
+  "date": "1635 - 1649",
+  "license": "Public Domain",
+  "source": "https://id.rijksmuseum.nl/200456375"
+ },
+ "newams": {
+  "id": "200319050",
+  "title": "Nieuw Amsterdam ofte nue Nieuw Iorx opt't Eylant Man",
+  "objnum": "NG-28",
+  "maker": "anonymous",
+  "date": "c. 1660",
+  "license": "Public Domain",
+  "source": "https://id.rijksmuseum.nl/200319050"
+ },
+ "novibelgii": {
+  "id": "200724521",
+  "title": "Novi Belgii novaeque Angliae nec non partis Virginiae tabula",
+  "objnum": "RP-P-2018-1179",
+  "maker": "anonymous",
+  "date": "c. 1655",
+  "license": "Public Domain",
+  "source": "https://id.rijksmuseum.nl/200724521"
+ },
+ "banda1599": {
+  "id": "200488768",
+  "title": "Kaart van de Banda-eilanden, 1599",
+  "objnum": "RP-P-OB-75.391",
+  "maker": "anonymous",
+  "date": "1600 - 1601",
+  "license": "Public Domain",
+  "source": "https://id.rijksmuseum.nl/200488768"
+ },
+ "nutmeg": {
+  "id": "200488773",
+  "title": "Nootmuskaat van de Banda-eilanden, 1599",
+  "objnum": "RP-P-OB-75.396",
+  "maker": "anonymous",
+  "date": "1619",
+  "license": "Public Domain",
+  "source": "https://id.rijksmuseum.nl/200488773"
+ },
+ "shipmodel": {
+  "id": "20053777",
+  "title": "Model van een Oostindiëvaarder",
+  "objnum": "NG-MC-503",
+  "maker": "anonymous",
+  "date": "c. 1740 - c. 1750",
+  "license": "Public Domain",
+  "source": "https://id.rijksmuseum.nl/20053777"
+ },
+ "grenade": {
+  "id": "200760083",
+  "title": "Handgranaat uit het wrak van de Oostindiëvaarder Hollandia",
+  "objnum": "NG-2018-356",
+  "maker": "anonymous",
+  "date": "1700 - in of voor 1743-08-13",
+  "license": "Public Domain",
+  "source": "https://id.rijksmuseum.nl/200760083"
+ }
+}
