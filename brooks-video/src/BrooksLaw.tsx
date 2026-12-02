@@ -76,7 +76,7 @@ const layout = (tt: number, solo: boolean) => {
 };
 
 // ---------- Glass picket ----------
-const Picket: React.FC<{x: number; fill: number; idx: number}> = ({x, fill, idx}) => {
+const Picket: React.FC<{x: number; fill: number; idx: number; dark?: boolean}> = ({x, fill, idx, dark}) => {
   const path = `M0,${FENCE_H} L0,26 L${PW / 2},0 L${PW},26 L${PW},${FENCE_H} Z`;
   const fh = FENCE_H * fill;
   return (
@@ -89,9 +89,9 @@ const Picket: React.FC<{x: number; fill: number; idx: number}> = ({x, fill, idx}
             <rect x={-8} y={FENCE_H - fh} width={PW + 16} height={fh + 2} />
           </clipPath>
           <g clipPath={`url(#c${idx}-${Math.round(x)})`}>
-            <path d={path} fill="url(#neon)" filter="url(#glow)" />
-            <path d={path} fill="url(#neon)" />
-            <path d={`M10,${FENCE_H} L10,30 L${PW / 2},12`} fill="none" stroke="rgba(255,220,225,0.5)" strokeWidth={1.4} />
+            <path d={path} fill={dark ? 'url(#neonDk)' : 'url(#neon)'} filter={dark ? 'url(#glowSm)' : 'url(#glow)'} />
+            <path d={path} fill={dark ? 'url(#neonDk)' : 'url(#neon)'} />
+            <path d={`M10,${FENCE_H} L10,30 L${PW / 2},12`} fill="none" stroke={dark ? 'rgba(255,150,160,0.3)' : 'rgba(255,235,238,0.75)'} strokeWidth={1.4} />
           </g>
         </g>
       )}
@@ -99,12 +99,12 @@ const Picket: React.FC<{x: number; fill: number; idx: number}> = ({x, fill, idx}
   );
 };
 
-const Fence: React.FC<{p: number}> = ({p}) => (
+const Fence: React.FC<{p: number; dark?: boolean}> = ({p, dark}) => (
   <g>
     <rect x={-14} y={52} width={PICKETS * SP + 14} height={9} rx={4} fill="#0d0d10" stroke="rgba(255,31,61,0.3)" />
     <rect x={-14} y={132} width={PICKETS * SP + 14} height={9} rx={4} fill="#0d0d10" stroke="rgba(255,31,61,0.3)" />
     {Array.from({length: PICKETS}).map((_, i) => (
-      <Picket key={i} x={i * SP} idx={i} fill={clamp(p - i, 0, 1)} />
+      <Picket key={i} x={i * SP} idx={i} fill={clamp(p - i, 0, 1)} dark={dark} />
     ))}
   </g>
 );
@@ -128,10 +128,33 @@ const poseWalk = (phi: number): Pose => ({
   tB: -26 * Math.sin(phi), kB: 6 + 38 * Math.max(0, -Math.cos(phi)),
   aA: -24 * Math.sin(phi) + 6, eA: 24, aB: 24 * Math.sin(phi) + 6, eB: 24,
 });
-const posePaint = (t: number, s: number): Pose => ({
-  lean: 9, head: 5, drop: 2 + Math.sin(t * 3.2 + s) * 0.8,
-  tA: 20, kA: 14, tB: -17, kB: 8,
-  aA: 62 + 22 * Math.sin(t * 3.2 + s), eA: 48, aB: -4, eB: 10,
+const lerpPose = (a: Pose, b: Pose, k: number): Pose => {
+  const o: any = {};
+  KEYS.forEach((key) => { o[key] = a[key] + (b[key] - a[key]) * k; });
+  return o as Pose;
+};
+const PK = (o: Partial<Pose>): Pose => ({lean: 0, head: 0, drop: 0, tA: 0, kA: 0, tB: 0, kB: 0, aA: 0, eA: 0, aB: 0, eB: 0, ...o});
+// one full paint cycle = one "hour" (0.9s): dip into bucket -> load -> sweep up -> flick -> back down
+const PAINT_KEYS: {u: number; p: Pose}[] = [
+  {u: 0.00, p: PK({lean: 30, head: 12, drop: 17, tA: 42, kA: 58, tB: -26, kB: 44, aA: 8, eA: 14, aB: -34, eB: 22})},
+  {u: 0.20, p: PK({lean: 16, head: 6, drop: 8, tA: 30, kA: 34, tB: -20, kB: 24, aA: 34, eA: 44, aB: -22, eB: 20})},
+  {u: 0.38, p: PK({lean: 11, head: 0, drop: 4, tA: 22, kA: 18, tB: -16, kB: 12, aA: 56, eA: 30, aB: -10, eB: 14})},
+  {u: 0.68, p: PK({lean: 2, head: -12, drop: -3, tA: 12, kA: 4, tB: -8, kB: 2, aA: 128, eA: 28, aB: 18, eB: 24})},
+  {u: 0.80, p: PK({lean: 4, head: -9, drop: -1, tA: 14, kA: 6, tB: -10, kB: 4, aA: 136, eA: 44, aB: 14, eB: 22})},
+  {u: 1.00, p: PK({lean: 30, head: 12, drop: 17, tA: 42, kA: 58, tB: -26, kB: 44, aA: 8, eA: 14, aB: -34, eB: 22})},
+];
+const posePaint = (t: number, s: number): Pose => {
+  const u = ((((t - T0) / HOUR + s * 0.31) % 1) + 1) % 1;
+  let i = 0;
+  while (i < PAINT_KEYS.length - 2 && u >= PAINT_KEYS[i + 1].u) i++;
+  const a = PAINT_KEYS[i], b = PAINT_KEYS[i + 1];
+  const k = easeIO(clamp((u - a.u) / (b.u - a.u), 0, 1));
+  return lerpPose(a.p, b.p, k);
+};
+const shuffle = (pose: Pose, phi: number, amp: number): Pose => ({
+  ...pose,
+  tA: pose.tA + amp * Math.sin(phi), kA: pose.kA + amp * 0.7 * Math.max(0, Math.cos(phi)),
+  tB: pose.tB - amp * Math.sin(phi), kB: pose.kB + amp * 0.7 * Math.max(0, -Math.cos(phi)),
 });
 const poseTeach = (t: number): Pose => ({
   lean: -1 + Math.sin(t * 1.6) * 1.5, head: 4, drop: Math.sin(t * 1.6) * 0.5,
@@ -147,7 +170,7 @@ const poseJam = (t: number, s: number): Pose => ({
 const LT = 36, LS = 36, LTORSO = 50, LUA = 28, LFA = 28;
 const dir = (a: number, L: number): [number, number] => [Math.sin(a * D) * L, Math.cos(a * D) * L];
 
-const Person: React.FC<{x: number; pose: Pose; face: number; cap?: boolean; bucket?: boolean; scale?: number; fx?: boolean}> = ({x, pose, face, cap, bucket, scale = 1, fx = true}) => {
+const Person: React.FC<{x: number; pose: Pose; face: number; cap?: boolean; bucket?: number; scale?: number; fx?: boolean}> = ({x, pose, face, cap, bucket, scale = 1, fx = true}) => {
   const {lean, head, drop, tA, kA, tB, kB, aA, eA, aB, eB} = pose;
   const legPts = (th: number, k: number, hip: [number, number]) => {
     const K: [number, number] = [hip[0] + dir(th, LT)[0], hip[1] + dir(th, LT)[1]];
@@ -180,10 +203,11 @@ const Person: React.FC<{x: number; pose: Pose; face: number; cap?: boolean; buck
       {limb([hip, lB.K, lB.A], 11, BACK)}{foot(lB.A, BACK)}
       {limb([sh, rB.E, rB.H], 9, BACK)}
       {bucket && (
-        <g transform={`translate(${rB.H[0]},${rB.H[1]})`}>
-          <path d="M-9,10 L9,10 L7,32 L-7,32 Z" fill="#17171c" stroke={WHITE} strokeWidth={1.8} strokeLinejoin="round" />
-          <ellipse cx={0} cy={10} rx={9} ry={3} fill={RED} />
-          <path d="M-9,10 Q0,-6 9,10" fill="none" stroke={WHITE} strokeWidth={1.4} />
+        <g transform="translate(40,0)" opacity={bucket}>
+          <ellipse cx={0} cy={1} rx={16} ry={3.5} fill="rgba(0,0,0,0.5)" />
+          <path d="M-13,-32 L13,-32 L10,0 L-10,0 Z" fill="#17171c" stroke={WHITE} strokeWidth={1.8} strokeLinejoin="round" />
+          <ellipse cx={0} cy={-32} rx={13} ry={4} fill={RED} style={{filter: 'drop-shadow(0 0 6px rgba(255,31,61,.9))'}} />
+          <path d="M-13,-32 Q0,-52 13,-32" fill="none" stroke={WHITE} strokeWidth={1.4} />
         </g>
       )}
       {limb([hip, sh], 24, WHITE)}
@@ -240,7 +264,7 @@ const Panel: React.FC<{mode: 'solo' | 'team'; t: number; x: number; delay: numbe
   const wJ = solo ? 0 : smooth(h, 6.0, 6.4) * (1 - smooth(h, 8.8, 9.3));
   const rest = Math.max(0, 1 - wT - wJ);
   const mainPose = mixPoses([
-    {w: rest * (1 - wDone) + 0.0001, p: posePaint(t, 0)},
+    {w: rest * (1 - wDone) + 0.0001, p: shuffle(posePaint(t, 0), mainX * 0.09, 9)},
     {w: rest * wDone, p: poseIdle(t, 0)},
     {w: wT, p: poseTeach(t)},
     {w: wJ, p: poseJam(t, 0)},
@@ -261,7 +285,7 @@ const Panel: React.FC<{mode: 'solo' | 'team'; t: number; x: number; delay: numbe
       {w: ww + 0.0001, p: poseWalk(phi)},
       {w: (1 - ww) * idl, p: poseIdle(t + i * 0.8, i * 1.3)},
       {w: (1 - ww) * jj, p: poseJam(t, i + 1)},
-      {w: (1 - ww) * pp, p: posePaint(t, i + 1)},
+      {w: (1 - ww) * pp, p: shuffle(posePaint(t, i + 1), x0 * 0.09 + i, 9)},
     ]);
   };
   const helpersIn = !solo && h >= 2.5;
@@ -278,9 +302,9 @@ const Panel: React.FC<{mode: 'solo' | 'team'; t: number; x: number; delay: numbe
       {helpersIn && [0, 1, 2].map((i) => {
         const pose = helperPose(i);
         if (nodAmt) pose.head += Math.sin(t * 3.2 + i * 1.7) * 3 * nodAmt;
-        return <Person key={i} x={L0.hx[i]} pose={pose} face={faceH} scale={0.97} fx={fx} />;
+        return <Person key={i} x={L0.hx[i]} pose={pose} face={faceH} scale={0.97} fx={fx} bucket={clamp(wP * (1 - wDone) * 2, 0, 1)} />;
       })}
-      <Person x={mainX} pose={mainPose} face={1} cap bucket scale={1.02} fx={fx} />
+      <Person x={mainX} pose={mainPose} face={1} cap bucket={1} scale={1.02} fx={fx} />
       {fx && training && (
         <g transform={`translate(${mainX + 40},${-40})`} opacity={smooth(h, 3, 3.35) * (1 - smooth(h, 5.7, 6))}>
           <rect x={0} y={0} width={78} height={98} rx={10} fill="rgba(10,6,8,0.9)" stroke={RED} strokeWidth={2} style={{filter: 'drop-shadow(0 0 12px rgba(255,31,61,.6))'}} />
@@ -304,34 +328,61 @@ const Panel: React.FC<{mode: 'solo' | 'team'; t: number; x: number; delay: numbe
     </>
   );
 
+  const flick = 0.5 + 0.5 * Math.sin(t * 9.5) * Math.sin(t * 3.1 + 1);
+  const late = done && !solo;
+  const lateK = smooth(t, doneT + 0.35, doneT + 0.9);
   return (
     <g transform={`translate(${x},${(1 - ent) * 46})`} style={{opacity: ent * (1 - dim * 0.5), filter: dim ? `blur(${dim * 2.5}px)` : undefined}}>
       <clipPath id={cid}><rect x={0} y={0} width={880} height={CH} rx={22} /></clipPath>
-      <rect x={0} y={0} width={880} height={CH} rx={22} fill="url(#card)" stroke={done ? RED : 'rgba(255,255,255,0.16)'} strokeWidth={done ? 2 : 1.2} style={{filter: done ? 'drop-shadow(0 0 18px rgba(255,31,61,.45))' : undefined}} />
-      <rect x={1} y={1} width={878} height={3} rx={2} fill="url(#topline)" opacity={0.8} />
+      {/* card */}
+      <rect x={0} y={0} width={880} height={CH} rx={22} fill={solo ? 'url(#card)' : 'url(#cardR)'}
+        stroke={solo ? (done ? '#fff' : 'rgba(255,255,255,0.4)') : (done || jamOn ? RED : 'rgba(255,31,61,0.55)')}
+        strokeWidth={done || jamOn ? 2.4 : 1.5}
+        style={{filter: solo ? (done ? 'drop-shadow(0 0 20px rgba(255,255,255,.45))' : undefined) : (jamOn ? `drop-shadow(0 0 ${10 + 14 * flick}px rgba(255,31,61,.75))` : done ? 'drop-shadow(0 0 18px rgba(255,31,61,.5))' : undefined)}} />
       <g clipPath={`url(#${cid})`}>
-        <rect x={sheenX} y={-40} width={160} height={CH + 80} fill="url(#sheen)" transform="skewX(-20)" opacity={0.55} />
+        {solo && <ellipse cx={mainX + 40 + 40} cy={330} rx={300} ry={190} fill="url(#spot)" opacity={0.55 + 0.25 * wDone} />}
+        <rect x={sheenX} y={-40} width={160} height={CH + 80} fill="url(#sheen)" transform="skewX(-20)" opacity={solo ? 0.7 : 0.3} />
+        {!solo && <rect x={0} y={0} width={880} height={CH} fill="url(#scan)" opacity={0.10 + 0.16 * wJ} />}
+        {!solo && <rect x={0} y={0} width={880} height={CH} fill={RED} opacity={(0.03 + 0.09 * flick) * wJ} />}
+        {!solo && <rect x={0} y={0} width={880} height={12} fill="url(#haz)" opacity={wJ * 0.9} />}
+        {!solo && <rect x={0} y={CH - 12} width={880} height={12} fill="url(#haz)" opacity={wJ * 0.9} />}
       </g>
-      <text x={36} y={58} fontFamily={serifI} fontStyle="italic" fontSize={30} fill="rgba(255,255,255,0.85)">{solo ? 'keeps painting' : 'adds 3 helpers'}</text>
-      <text x={846} y={58} textAnchor="end" fontFamily={mono} fontWeight={700} fontSize={28} fill={done ? '#fff' : RED} style={{filter: 'drop-shadow(0 0 10px rgba(255,31,61,.7))'}}>
+      <rect x={1} y={1} width={878} height={3} rx={2} fill="url(#topline)" opacity={solo ? 0.9 : 0.5} />
+      <text x={36} y={58} fontFamily={serifI} fontStyle="italic" fontSize={32} fill={solo ? '#ffffff' : 'rgba(255,120,135,0.95)'}>{solo ? 'keeps painting' : 'adds 3 helpers'}</text>
+      {!solo && jamOn && (
+        <text x={846 + Math.sin(t * 40) * 2.5 * wJ} y={58} textAnchor="end" fontFamily={mono} fontWeight={700} fontSize={28} fill="rgba(255,31,61,0.7)">
+          HOUR {String(Math.floor(h)).padStart(2, '0')}
+        </text>
+      )}
+      <text x={846} y={58} textAnchor="end" fontFamily={mono} fontWeight={700} fontSize={28} fill={solo ? '#fff' : '#ffd6dc'} style={{filter: `drop-shadow(0 0 10px ${solo ? 'rgba(255,255,255,.55)' : 'rgba(255,31,61,.8)'})`}}>
         HOUR {String(Math.min(doneH, Math.floor(h))).padStart(2, '0')}
       </text>
-      <line x1={36} y1={80} x2={844} y2={80} stroke="rgba(255,255,255,0.1)" />
+      <line x1={36} y1={80} x2={844} y2={80} stroke={solo ? 'rgba(255,255,255,0.22)' : 'rgba(255,31,61,0.3)'} />
       <g transform="translate(40,200)">
-        <line x1={-20} y1={FENCE_H + 12} x2={820} y2={FENCE_H + 12} stroke="rgba(255,255,255,0.26)" />
+        <line x1={-20} y1={FENCE_H + 12} x2={820} y2={FENCE_H + 12} stroke={solo ? 'rgba(255,255,255,0.4)' : 'rgba(255,31,61,0.35)'} />
         <g transform={`translate(0,${FENCE_H * 2 + 24}) scale(1,-1)`} opacity={0.22} mask="url(#fade)" style={{filter: 'blur(1.2px)'}}>
-          <Fence p={p} />
+          <Fence p={p} dark={!solo} />
           {actors(false)}
         </g>
-        <Fence p={p} />
+        <Fence p={p} dark={!solo} />
         {actors(true)}
       </g>
-      {done && (
+      {done && solo && (
         <g transform={`translate(440,122) scale(${0.85 + 0.15 * clamp(badge, 0, 1.1)})`} opacity={clamp(badge, 0, 1)}>
-          <rect x={-210} y={-28} width={420} height={56} rx={28} fill="rgba(10,6,8,0.92)" stroke={RED} strokeWidth={1.8} style={{filter: 'drop-shadow(0 0 16px rgba(255,31,61,.7))'}} />
-          <text x={0} y={10} textAnchor="middle" fontFamily={sans} fontWeight={600} fontSize={27} letterSpacing={2} fill="#fff">
-            {solo ? '1 PAINTER · 8 HOURS ✓' : '4 PAINTERS · 11 HOURS ✓'}
-          </text>
+          <rect x={-215} y={-28} width={430} height={56} rx={28} fill="#f7f7fa" style={{filter: 'drop-shadow(0 0 20px rgba(255,255,255,.55))'}} />
+          <text x={0} y={10} textAnchor="middle" fontFamily={sans} fontWeight={600} fontSize={27} letterSpacing={2} fill="#14060a">1 PAINTER · 8 HOURS ✓</text>
+        </g>
+      )}
+      {late && (
+        <g>
+          <g transform={`translate(440,122) scale(${0.85 + 0.15 * clamp(badge, 0, 1.1)})`} opacity={clamp(badge, 0, 1)}>
+            <rect x={-225} y={-28} width={450} height={56} rx={28} fill="rgba(50,0,10,0.96)" stroke={RED} strokeWidth={2} style={{filter: 'drop-shadow(0 0 16px rgba(255,31,61,.8))'}} />
+            <text x={0} y={10} textAnchor="middle" fontFamily={sans} fontWeight={600} fontSize={27} letterSpacing={2} fill="#fff">4 PAINTERS · 11 HOURS</text>
+          </g>
+          <g transform={`translate(760,${122 + 70 - 18 * lateK}) scale(${0.8 + 0.2 * lateK})`} opacity={lateK}>
+            <rect x={-72} y={-20} width={144} height={40} rx={20} fill={RED} style={{filter: 'drop-shadow(0 0 16px rgba(255,31,61,.9))'}} />
+            <text x={0} y={8} textAnchor="middle" fontFamily={mono} fontWeight={700} fontSize={24} fill="#fff">+3 HOURS</text>
+          </g>
         </g>
       )}
     </g>
@@ -466,9 +517,27 @@ export const BrooksLaw: React.FC = () => {
                 <stop offset="1" stopColor={RED_D} />
               </linearGradient>
               <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="rgba(255,255,255,0.09)" />
-                <stop offset="1" stopColor="rgba(255,255,255,0.02)" />
+                <stop offset="0" stopColor="rgba(255,255,255,0.16)" />
+                <stop offset="1" stopColor="rgba(255,255,255,0.04)" />
               </linearGradient>
+              <linearGradient id="cardR" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="rgba(150,0,25,0.42)" />
+                <stop offset="1" stopColor="rgba(40,0,8,0.55)" />
+              </linearGradient>
+              <linearGradient id="neonDk" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#c9152f" />
+                <stop offset="0.6" stopColor="#8e0b1f" />
+                <stop offset="1" stopColor="#3d0009" />
+              </linearGradient>
+              <radialGradient id="spot" cx="0.5" cy="0.5" r="0.5">
+                <stop offset="0" stopColor="rgba(255,255,255,0.22)" />
+                <stop offset="1" stopColor="rgba(255,255,255,0)" />
+              </radialGradient>
+              <pattern id="scan" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="2" fill="rgba(0,0,0,0.9)" /></pattern>
+              <pattern id="haz" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="14" height="28" fill="#ff1f3d" /><rect x="14" width="14" height="28" fill="#120406" />
+              </pattern>
+              <filter id="glowSm" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" /></filter>
               <linearGradient id="topline" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0" stopColor="transparent" />
                 <stop offset="0.5" stopColor={RED} />
