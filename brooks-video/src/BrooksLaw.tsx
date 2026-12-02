@@ -76,7 +76,7 @@ export const layout = (tt: number, solo: boolean) => {
 };
 
 // ---------- Glass picket ----------
-const Picket: React.FC<{x: number; fill: number; idx: number; dark?: boolean}> = ({x, fill, idx, dark}) => {
+export const Picket: React.FC<{x: number; fill: number; idx: number; dark?: boolean}> = ({x, fill, idx, dark}) => {
   const path = `M0,${FENCE_H} L0,26 L${PW / 2},0 L${PW},26 L${PW},${FENCE_H} Z`;
   const fh = FENCE_H * fill;
   return (
