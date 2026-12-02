@@ -1,5 +1,5 @@
 import numpy as np, wave
-SR=44100; DUR=19.0
+SR=44100; DUR=20.0
 N=int(SR*DUR); t=np.arange(N)/SR
 rng=np.random.default_rng(7)
 L=np.zeros(N); R=np.zeros(N)
@@ -23,9 +23,9 @@ def pad(freqs, start, end, gain, fade):
             s+=a*np.sin(2*np.pi*f*h*x+rng.uniform(0,6.28)+0.3*np.sin(2*np.pi*0.1*x+f))
     e=np.minimum(x/fade,1)*np.minimum((end-start-x)/fade,1)
     return s*e*gain
-add(pad([55,110.5],0,19,0.10,2.5),0,-0.2)
-add(pad([164.8,220,261.6],0.5,19,0.035,3.0),0.5,0.3)
-add(pad([329.6,440],12.0,19,0.03,1.5),12.0,-0.3)   # swell for final beat
+add(pad([55,110.5],0,20,0.10,2.5),0,-0.2)
+add(pad([164.8,220,261.6],0.5,20,0.035,3.0),0.5,0.3)
+add(pad([329.6,440,523.3],12.4,20,0.04,1.5),12.4,-0.3)   # swell for final beat
 
 # --- heartbeat kick on every "hour" (0.9s grid) ---
 def kick(freq0=95,freq1=38,d=0.18,g=1.0):
@@ -85,12 +85,23 @@ for tc in [6.9,7.5,8.0,8.6]:
 add(chime(1318.5,0.30),8.2,-0.4)
 add(chime(659.3,0.20),10.9,0.4); add(chime(622.2,0.12),10.9,0.4)
 # final beat
-add(riser(1.6,0.5),10.6,0)
-add(whoosh(0.9,0.7),11.8,0)
-add(boom(0.9),12.2,0)
-add(chime(880,0.18),12.3,0); add(chime(1760,0.08),12.3,0)
-add(tick(0.2),15.2,0)  # source line
+add(riser(1.8,0.5),10.9,0)
+add(whoosh(0.9,0.7),12.35,0)
+add(boom(0.9),12.8,0)
+add(chime(880,0.18),12.9,0); add(chime(1760,0.08),12.9,0)
+for i,(f,tt) in enumerate([(1318.5,14.0),(1568,14.15),(1975.5,14.3)]):
+    add(chime(f,0.05,1.2),tt,-0.6+0.6*i)
+add(tick(0.2),16.0,0)  # source line
 
+# reverb (synthetic IR)
+irn=int(1.9*SR); ir=rng.normal(0,1,(2,irn))*np.exp(-np.arange(irn)/SR/0.55)[None,:]
+def conv(x,h):
+    n=len(x)+len(h)-1; f=1<<(n-1).bit_length()
+    return np.fft.irfft(np.fft.rfft(x,f)*np.fft.rfft(h,f),f)[:len(x)]
+wl=conv(L,ir[0]); wr=conv(R,ir[1])
+wl/=np.abs(wl).max()+1e-9; wr/=np.abs(wr).max()+1e-9
+mx=max(np.abs(L).max(),np.abs(R).max())
+L=L+wl*mx*0.18; R=R+wr*mx*0.18
 # master
 fade=np.minimum(t/0.8,1)*np.minimum((DUR-t)/1.8,1)
 L*=fade; R*=fade
