@@ -3,13 +3,13 @@ import {AbsoluteFill, Audio, Easing, interpolate, spring, staticFile, useCurrent
 import {continueRender, delayRender} from 'remotion';
 
 import {FONT_B64} from './fontData';
-const fontCss = `
+export const fontCss = `
 @font-face{font-family:PFD;src:url(data:font/woff2;base64,${FONT_B64.playfair}) format('woff2');font-weight:400 900;}
 @font-face{font-family:PFDI;src:url(data:font/woff2;base64,${FONT_B64.playfairi}) format('woff2');font-weight:400;font-style:italic;}
 @font-face{font-family:INT3;src:url(data:font/woff2;base64,${FONT_B64.inter300}) format('woff2');font-weight:300;}
 @font-face{font-family:INT6;src:url(data:font/woff2;base64,${FONT_B64.inter600}) format('woff2');font-weight:600;}
 @font-face{font-family:JBM;src:url(data:font/woff2;base64,${FONT_B64.jbm700}) format('woff2');font-weight:700;}`;
-const useFonts = () => {
+export const useFonts = () => {
   const [handle] = React.useState(() => delayRender('fonts'));
   React.useEffect(() => {
     Promise.all([
@@ -18,36 +18,36 @@ const useFonts = () => {
     ]).catch(() => null).then(() => continueRender(handle));
   }, [handle]);
 };
-const serif = 'PFD, Georgia, serif';
-const serifI = 'PFDI, Georgia, serif';
-const sans = 'INT3, INT6, Helvetica, Arial, sans-serif';
-const mono = 'JBM, monospace';
+export const serif = 'PFD, Georgia, serif';
+export const serifI = 'PFDI, Georgia, serif';
+export const sans = 'INT3, INT6, Helvetica, Arial, sans-serif';
+export const mono = 'JBM, monospace';
 
 
 export const FPS = 30;
 export const DURATION = 20;
 
-const RED = '#ff1f3d';
-const RED_D = '#7d0014';
-const WHITE = '#f7f7fa';
-const HOUR = 0.9;
-const T0 = 1.0;
-const PICKETS = 10;
-const PW = 62;
-const SP = 78;
-const FENCE_H = 190;
-const D = Math.PI / 180;
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const smooth = (x: number, a: number, b: number) => {
+export const RED = '#ff1f3d';
+export const RED_D = '#7d0014';
+export const WHITE = '#f7f7fa';
+export const HOUR = 0.9;
+export const T0 = 1.0;
+export const PICKETS = 10;
+export const PW = 62;
+export const SP = 78;
+export const FENCE_H = 190;
+export const D = Math.PI / 180;
+export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+export const smooth = (x: number, a: number, b: number) => {
   const k = clamp((x - a) / (b - a), 0, 1);
   return k * k * (3 - 2 * k);
 };
-const easeIO = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
-const easeOut = (k: number) => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
-const hourAt = (t: number) => clamp((t - T0) / HOUR, 0, 11);
+export const easeIO = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+export const easeOut = (k: number) => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
+export const hourAt = (t: number) => clamp((t - T0) / HOUR, 0, 11);
 
-const soloP = (h: number) => Math.min(PICKETS, h * 1.25);
-const helpP = (h: number) => {
+export const soloP = (h: number) => Math.min(PICKETS, h * 1.25);
+export const helpP = (h: number) => {
   if (h < 3) return h * 1.25;
   if (h < 6) return 3.75;
   if (h < 8) return 3.75 + (h - 6) * 0.9;
@@ -56,7 +56,7 @@ const helpP = (h: number) => {
 
 // ---------- layout (pure, so we can sample it at t and t-dt for speed) ----------
 const END_POS = [5.6 * SP, 7.2 * SP, 8.6 * SP];
-const layout = (tt: number, solo: boolean) => {
+export const layout = (tt: number, solo: boolean) => {
   const h = hourAt(tt);
   const p = solo ? soloP(h) : helpP(h);
   const mainX = 14 + Math.min(p, 9) * SP + PW / 2 - 50;
@@ -110,19 +110,19 @@ const Fence: React.FC<{p: number; dark?: boolean}> = ({p, dark}) => (
 );
 
 // ---------- Pictogram rig ----------
-type Pose = {lean: number; head: number; drop: number; tA: number; kA: number; tB: number; kB: number; aA: number; eA: number; aB: number; eB: number};
-const KEYS: (keyof Pose)[] = ['lean', 'head', 'drop', 'tA', 'kA', 'tB', 'kB', 'aA', 'eA', 'aB', 'eB'];
-const mixPoses = (list: {w: number; p: Pose}[]): Pose => {
+export type Pose = {lean: number; head: number; drop: number; tA: number; kA: number; tB: number; kB: number; aA: number; eA: number; aB: number; eB: number};
+export const KEYS: (keyof Pose)[] = ['lean', 'head', 'drop', 'tA', 'kA', 'tB', 'kB', 'aA', 'eA', 'aB', 'eB'];
+export const mixPoses = (list: {w: number; p: Pose}[]): Pose => {
   const tot = list.reduce((a, b) => a + b.w, 0) || 1;
   const out: any = {};
   KEYS.forEach((k) => { out[k] = list.reduce((a, b) => a + b.p[k] * b.w, 0) / tot; });
   return out as Pose;
 };
-const poseIdle = (t: number, s: number): Pose => ({
+export const poseIdle = (t: number, s: number): Pose => ({
   lean: 1 + Math.sin(t * 1.3 + s) * 1, head: Math.sin(t * 0.9 + s) * 3, drop: Math.sin(t * 1.3 + s) * 0.8,
   tA: 5, kA: 4, tB: -4, kB: 3, aA: 10 + Math.sin(t * 1.1 + s) * 2, eA: 12, aB: -6, eB: 10,
 });
-const poseWalk = (phi: number): Pose => ({
+export const poseWalk = (phi: number): Pose => ({
   lean: 4, head: 0, drop: 3 * Math.sin(phi) ** 2,
   tA: 26 * Math.sin(phi), kA: 6 + 38 * Math.max(0, Math.cos(phi)),
   tB: -26 * Math.sin(phi), kB: 6 + 38 * Math.max(0, -Math.cos(phi)),
@@ -143,7 +143,7 @@ const PAINT_KEYS: {u: number; p: Pose}[] = [
   {u: 0.80, p: PK({lean: 4, head: -9, drop: -1, tA: 14, kA: 6, tB: -10, kB: 4, aA: 136, eA: 44, aB: 14, eB: 22})},
   {u: 1.00, p: PK({lean: 30, head: 12, drop: 17, tA: 42, kA: 58, tB: -26, kB: 44, aA: 8, eA: 14, aB: -34, eB: 22})},
 ];
-const posePaint = (t: number, s: number): Pose => {
+export const posePaint = (t: number, s: number): Pose => {
   const u = ((((t - T0) / HOUR + s * 0.31) % 1) + 1) % 1;
   let i = 0;
   while (i < PAINT_KEYS.length - 2 && u >= PAINT_KEYS[i + 1].u) i++;
@@ -151,24 +151,24 @@ const posePaint = (t: number, s: number): Pose => {
   const k = easeIO(clamp((u - a.u) / (b.u - a.u), 0, 1));
   return lerpPose(a.p, b.p, k);
 };
-const shuffle = (pose: Pose, phi: number, amp: number): Pose => ({
+export const shuffle = (pose: Pose, phi: number, amp: number): Pose => ({
   ...pose,
   tA: pose.tA + amp * Math.sin(phi), kA: pose.kA + amp * 0.7 * Math.max(0, Math.cos(phi)),
   tB: pose.tB - amp * Math.sin(phi), kB: pose.kB + amp * 0.7 * Math.max(0, -Math.cos(phi)),
 });
-const poseTeach = (t: number): Pose => ({
+export const poseTeach = (t: number): Pose => ({
   lean: -1 + Math.sin(t * 1.6) * 1.5, head: 4, drop: Math.sin(t * 1.6) * 0.5,
   tA: 8, kA: 4, tB: -8, kB: 3,
   aA: 82 + Math.sin(t * 2.4) * 6, eA: 14, aB: 35 + Math.sin(t * 1.8) * 8, eB: 38,
 });
-const poseJam = (t: number, s: number): Pose => ({
+export const poseJam = (t: number, s: number): Pose => ({
   lean: 7 * Math.sin(t * 6 + s * 2.1), head: -6, drop: 2 + Math.abs(Math.sin(t * 6 + s)) * 2,
   tA: 13 + 8 * Math.sin(t * 6 + s), kA: 12, tB: -13 - 8 * Math.sin(t * 6 + s), kB: 12,
   aA: 120 + 20 * Math.sin(t * 6 + s * 2), eA: 22, aB: 105 + 18 * Math.sin(t * 6 + s * 2 + 1.5), eB: 26,
 });
 
-const LT = 36, LS = 36, LTORSO = 50, LUA = 28, LFA = 28;
-const dir = (a: number, L: number): [number, number] => [Math.sin(a * D) * L, Math.cos(a * D) * L];
+export const LT = 36, LS = 36, LTORSO = 50, LUA = 28, LFA = 28;
+export const dir = (a: number, L: number): [number, number] => [Math.sin(a * D) * L, Math.cos(a * D) * L];
 
 const Person: React.FC<{x: number; pose: Pose; face: number; cap?: boolean; bucket?: number; scale?: number; fx?: boolean}> = ({x, pose, face, cap, bucket, scale = 1, fx = true}) => {
   const {lean, head, drop, tA, kA, tB, kB, aA, eA, aB, eB} = pose;
@@ -390,7 +390,7 @@ const Panel: React.FC<{mode: 'solo' | 'team'; t: number; x: number; delay: numbe
 };
 
 // ---------- Typography ----------
-const Words: React.FC<{text: string; start: number; t: number; size: number; color?: string; glow?: boolean; weight?: number; gap?: number; exit?: [number, number]}> = ({text, start, t, size, color = '#f5f5f7', glow, weight = 400, gap = 0.085, exit}) => {
+export const Words: React.FC<{text: string; start: number; t: number; size: number; color?: string; glow?: boolean; weight?: number; gap?: number; exit?: [number, number]}> = ({text, start, t, size, color = '#f5f5f7', glow, weight = 400, gap = 0.085, exit}) => {
   const words = text.split(' ');
   const ex = exit ? 1 - smooth(t, exit[0], exit[1]) : 1;
   return (
@@ -409,7 +409,7 @@ const Words: React.FC<{text: string; start: number; t: number; size: number; col
 };
 
 type Seg = {t: string; r?: boolean};
-const Cap: React.FC<{from: number; to: number; t: number; lines: Seg[][]}> = ({from, to, t, lines}) => {
+export const Cap: React.FC<{from: number; to: number; t: number; lines: Seg[][]}> = ({from, to, t, lines}) => {
   if (t < from - 0.05 || t > to + 0.1) return null;
   let k = 0;
   const ex = 1 - smooth(t, to - 0.5, to);
@@ -432,8 +432,8 @@ const Cap: React.FC<{from: number; to: number; t: number; lines: Seg[][]}> = ({f
 };
 
 // ---------- Background ----------
-const GRAIN = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.55 0'/></filter><rect width='300' height='300' filter='url(%23n)'/></svg>")`;
-const Background: React.FC<{t: number}> = ({t}) => (
+export const GRAIN = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.55 0'/></filter><rect width='300' height='300' filter='url(%23n)'/></svg>")`;
+export const Background: React.FC<{t: number}> = ({t}) => (
   <AbsoluteFill>
     <AbsoluteFill style={{background: 'linear-gradient(155deg, #2a0710 0%, #12060a 42%, #1d070d 100%)'}} />
     <AbsoluteFill style={{background: 'radial-gradient(ellipse 75% 55% at 50% -8%, rgba(255,50,80,0.34), transparent 70%), radial-gradient(ellipse 70% 50% at 50% 108%, rgba(220,10,40,0.38), transparent 72%), radial-gradient(ellipse 40% 40% at 12% 70%, rgba(150,0,25,0.25), transparent 70%), radial-gradient(ellipse 40% 40% at 90% 40%, rgba(120,0,20,0.22), transparent 70%)'}} />
@@ -452,7 +452,7 @@ const Background: React.FC<{t: number}> = ({t}) => (
   </AbsoluteFill>
 );
 
-const Particles: React.FC<{t: number}> = ({t}) => (
+export const Particles: React.FC<{t: number}> = ({t}) => (
   <AbsoluteFill>
     {Array.from({length: 46}).map((_, i) => {
       const sx = (i * 977) % 1920;
@@ -466,7 +466,7 @@ const Particles: React.FC<{t: number}> = ({t}) => (
   </AbsoluteFill>
 );
 
-const Bokeh: React.FC<{t: number}> = ({t}) => (
+export const Bokeh: React.FC<{t: number}> = ({t}) => (
   <AbsoluteFill style={{mixBlendMode: 'screen', pointerEvents: 'none'}}>
     {Array.from({length: 9}).map((_, i) => {
       const r = 50 + (i % 4) * 28;
