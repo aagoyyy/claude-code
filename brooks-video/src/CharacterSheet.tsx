@@ -60,7 +60,7 @@ const proud = (u: number): P3 => {
 };
 
 // ---------- ui ----------
-const Panel: React.FC<{x: number; y: number; w: number; h: number; title: string}> = ({x, y, w, h, title}) => (
+export const Panel: React.FC<{x: number; y: number; w: number; h: number; title: string}> = ({x, y, w, h, title}) => (
   <div style={{position: 'absolute', left: x, top: y, width: w, height: h, borderRadius: 26,
     border: '1.5px solid rgba(255,60,85,0.22)', background: 'linear-gradient(180deg, rgba(255,40,70,0.05), rgba(0,0,0,0.12))',
     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)'}}>
@@ -68,7 +68,7 @@ const Panel: React.FC<{x: number; y: number; w: number; h: number; title: string
       fontFamily: sans, fontWeight: 600, fontSize: 22, color: '#fff', boxShadow: '0 6px 18px rgba(255,20,50,0.25)'}}>{title}</div>
   </div>
 );
-const Lbl: React.FC<{x: number; y: number; t: string; sub: string}> = ({x, y, t, sub}) => (
+export const Lbl: React.FC<{x: number; y: number; t: string; sub: string}> = ({x, y, t, sub}) => (
   <div style={{position: 'absolute', left: x - 120, top: y, width: 240, textAlign: 'center', fontFamily: sans}}>
     <div style={{fontWeight: 600, fontSize: 22, color: '#fff'}}>{t}</div>
     <div style={{fontWeight: 300, fontSize: 18, color: '#d9c6ca', marginTop: 2}}>{sub}</div>
