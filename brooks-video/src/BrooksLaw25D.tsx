@@ -114,7 +114,7 @@ const lerpP = (a: P3, b: P3, k: number): P3 => {
 // poses
 const paintBack = (k: number, t: number): P3 => ({
   ...base(176), lean: 5 - k * 9, twist: 10, ptwist: 3, side: 2, hPitch: 4 + k * 24, hYaw: 6,
-  armR: Lb(104 + k * 58, 34, 116 + k * 52, 18), armL: Lb(70 + k * 50, 2, 96 + k * 46, -16),
+  armR: Lb(38 + k * 124, 34, 62 + k * 106, 22), armL: Lb(30 + k * 90, 4, 70 + k * 72, -16),
   legR: Lb(5, 7, 2, 4), legL: Lb(-7 + Math.sin(t * 2) * 1.5, 7, -11, 4, 6),
 });
 const teachP = (t: number): P3 => {
@@ -251,9 +251,9 @@ const Actor: React.FC<{fig: Fig; id: string; dark?: boolean}> = ({fig, id, dark}
     <g>
       {r && (
         <g>
-          <line x1={hand.x} y1={hand.y} x2={r.x} y2={r.y + 16} stroke="#2b1a1f" strokeWidth={5} strokeLinecap="round" />
+          <line x1={hand.x} y1={hand.y} x2={r.x} y2={r.y + 16} stroke="#d8d8e0" strokeWidth={4} strokeLinecap="round" />
           <path d={`M${r.x},${r.y + 16} L${r.x},${r.y + 11} M${r.x - 27},${r.y + 11} L${r.x + 27},${r.y + 11}`} stroke="#9a9aa8" strokeWidth={3} fill="none" strokeLinecap="round" />
-          <rect x={r.x - 31} y={r.y - 10} width={62} height={21} rx={10.5} fill={dark ? '#c9152f' : '#ff3651'} style={{filter: 'drop-shadow(0 0 6px rgba(255,31,61,.7))'}} />
+          <rect x={r.x - 31} y={r.y - 10} width={62} height={21} rx={10.5} fill="#f4f4f8" stroke="#ff1f3d" strokeWidth={3} style={{filter: 'drop-shadow(0 0 6px rgba(255,255,255,.5))'}} />
         </g>
       )}
       <g transform={`translate(${fig.x},${BASE_Y}) scale(${sx},${fig.sy}) translate(${-fig.x},${-BASE_Y})`}
