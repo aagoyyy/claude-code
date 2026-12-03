@@ -28,9 +28,9 @@ const run = (yaw: number, phi: number): P3 => {
 const paint = (u: number): P3 => {
   const k = 0.5 - 0.5 * Math.cos(u * 2);
   return {
-    ...base(52), lean: 10 - k * 12, twist: 16, ptwist: 6, hPitch: 2 + k * 18,
-    armR: L(82 + k * 58, 18, 92 + k * 52, 10), armL: L(58 + k * 48, 2, 78 + k * 46, -10),
-    legR: L(16, 5, 6, 3), legL: L(-14, 5, -18, 3, 8),
+    ...base(168), lean: 4 - k * 8, twist: 8, ptwist: 2, hPitch: 6 + k * 22, side: 2,
+    armR: L(118 + k * 44, 26, 132 + k * 40, 8), armL: L(112 + k * 44, -6, 128 + k * 40, -18),
+    legR: L(6, 7, 2, 4), legL: L(-8, 7, -12, 4, 6),
   };
 };
 const teach = (u: number): P3 => {
@@ -111,8 +111,9 @@ export const CharacterSheet: React.FC = () => {
   const px = lx[3], ps = SC;
   const hand = {x: px + PJ.haR.x * ps, y: LY + PJ.haR.y * ps};
   const hand2 = {x: px + PJ.haL.x * ps, y: LY + PJ.haL.y * ps};
-  const wallX = px + 84;
-  const roll = {x: wallX - 13, y: hand.y - 30};
+  const mid = {x: (hand.x + hand2.x) / 2, y: (hand.y + hand2.y) / 2};
+  const roll = {x: px + 30, y: mid.y - 50};
+  const WL = px - 125, WR = px + 125, WT = LY - 330, WB = LY - 22;
   const k = 0.5 - 0.5 * Math.cos(u * 2);
 
   return (
@@ -150,21 +151,20 @@ export const CharacterSheet: React.FC = () => {
           return <g key={i}><circle cx={A.x} cy={A.y} r={7} fill="#fff" stroke={RED} strokeWidth={3} /><circle cx={A.x} cy={A.y} r={2.4} fill={RED} /></g>;
         })}
 
-        {/* wall behind the painter */}
-        <rect x={wallX} y={LY - 290} width={84} height={300} fill="url(#wallDry)" />
-        <rect x={wallX} y={LY - 290} width={84} height={300} fill="url(#wall)" />
-        <rect x={wallX} y={roll.y - 30} width={8} height={70} fill="#ff4a62" opacity={0.6} />
+        {/* wall in front of the painter (we see the painter from behind) */}
+        <rect x={WL} y={WT} width={WR - WL} height={WB - WT} rx={6} fill="url(#wallDry)" stroke="rgba(255,80,100,0.15)" />
+        <rect x={WL} y={WT} width={roll.x - 34 - WL} height={WB - WT} rx={6} fill="url(#wall)" />
+        <rect x={roll.x - 34} y={roll.y - 8} width={68} height={WB - roll.y + 8} fill="url(#wall)" />
+        <rect x={roll.x - 34} y={roll.y - 8} width={68} height={10} fill="#ff4a62" opacity={0.7} />
+        {[1, 2, 3].map((i) => <line key={i} x1={WL} y1={WT + i * 77} x2={WR} y2={WT + i * 77} stroke="#000" strokeOpacity={0.18} />)}
+        {/* roller: further from camera than the hands, so drawn before the puppet */}
+        <g>
+          <path d={`M${hand.x},${hand.y} L${roll.x},${roll.y + 20}`} stroke="#2b1a1f" strokeWidth={7} strokeLinecap="round" />
+          <path d={`M${roll.x},${roll.y + 20} L${roll.x},${roll.y + 12} M${roll.x - 30},${roll.y + 12} L${roll.x + 30},${roll.y + 12}`} stroke="#9a9aa8" strokeWidth={4} strokeLinecap="round" fill="none" />
+          <rect x={roll.x - 34} y={roll.y - 10} width={68} height={22} rx={11} fill="url(#rollG)" />
+        </g>
 
         {lib.map(({P}, i) => <Puppet key={i} id={`l${i}`} P={P} x={lx[i]} y={LY} scale={SC} />)}
-
-        {/* roller */}
-        <g>
-          <path d={`M${hand2.x},${hand2.y} L${hand.x},${hand.y} L${roll.x - 18},${roll.y + 26} L${roll.x - 2},${roll.y + 4}`} fill="none" stroke="#2b1a1f" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
-          <path d={`M${roll.x - 2},${roll.y + 4} L${roll.x - 2},${roll.y - 6}`} stroke="#9a9aa8" strokeWidth={5} strokeLinecap="round" />
-          <rect x={roll.x - 4} y={roll.y - 36} width={20} height={64} rx={10} fill="url(#rollG)" transform={`rotate(-8 ${roll.x + 6} ${roll.y - 4})`} />
-          <circle cx={hand.x} cy={hand.y} r={10.5} fill="#fff" />
-          <circle cx={hand2.x} cy={hand2.y} r={10.5} fill="#e9e9ef" />
-        </g>
 
         {/* run speed lines */}
         {[0, 1, 2, 3].map((i) => {
