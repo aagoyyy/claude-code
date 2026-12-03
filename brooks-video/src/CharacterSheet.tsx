@@ -1,60 +1,220 @@
 import React from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
-import {fontCss, useFonts, serif, serifI, sans, mono, GRAIN} from './BrooksLaw';
-import {Puppet, base, walk, paintUp, teach, confused, proud, P3} from './Puppet25D';
+import {fontCss, useFonts, sans, mono, GRAIN} from './BrooksLaw';
+import {Puppet, base, walk, joints, P3, Limb} from './Puppet25D';
 
-const Bg: React.FC = () => (
-  <AbsoluteFill style={{background: 'radial-gradient(ellipse 80% 70% at 50% 40%, #3a0710 0%, #1c0408 55%, #0b0204 100%)'}}>
-    <svg width={1920} height={1080} style={{position: 'absolute'}}>
-      <defs>
-        <linearGradient id="fl" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ff1f3d" stopOpacity="0" /><stop offset="1" stopColor="#ff1f3d" stopOpacity="0.12" /></linearGradient>
-      </defs>
-      {Array.from({length: 25}, (_, i) => <line key={i} x1={i * 80} y1={0} x2={i * 80} y2={1080} stroke="#ff1f3d" strokeOpacity={0.035} />)}
-      {Array.from({length: 14}, (_, i) => <line key={'h' + i} x1={0} y1={i * 80} x2={1920} y2={i * 80} stroke="#ff1f3d" strokeOpacity={0.035} />)}
-    </svg>
-  </AbsoluteFill>
+const RED = '#ff1f3d';
+const L = (s: number, ab: number, s2: number, ab2: number, fp = 0): Limb => ({s, ab, s2, ab2, fp});
+const TAU = Math.PI * 2;
+
+// ---------- looping poses (period 2 s) ----------
+const idle = (u: number): P3 => {
+  const b = Math.sin(u);
+  return {...base(0), lean: 1 + b, hPitch: b * 1.5, armR: L(3 + b, 8, 8 + b * 2, 5), armL: L(3 - b, 8, 8 - b * 2, 5), legR: L(0, 4, 0, 3), legL: L(0, 4, 0, 3)};
+};
+const run = (yaw: number, phi: number): P3 => {
+  const leg = (ph: number) => {
+    const th = 8 + 40 * Math.sin(ph);
+    const knee = 14 + 100 * Math.pow(Math.max(0, Math.cos(ph + Math.PI / 6)), 1.3);
+    return L(th, 3, th - knee, 2, Math.cos(ph) > 0 && Math.sin(ph) < 0 ? -20 : 0);
+  };
+  const sR = Math.sin(phi);
+  return {
+    ...base(yaw), lean: 15, twist: -10 * sR, ptwist: 10 * sR, hPitch: -10,
+    legR: leg(phi), legL: leg(phi + Math.PI),
+    armR: L(-46 * sR, 10, -46 * sR + 96, 4), armL: L(46 * sR, 10, 46 * sR + 96, 4),
+  };
+};
+const paint = (u: number): P3 => {
+  const k = 0.5 - 0.5 * Math.cos(u * 2);
+  return {
+    ...base(52), lean: 10 - k * 12, twist: 16, ptwist: 6, hPitch: 2 + k * 18,
+    armR: L(82 + k * 58, 18, 92 + k * 52, 10), armL: L(58 + k * 48, 2, 78 + k * 46, -10),
+    legR: L(16, 5, 6, 3), legL: L(-14, 5, -18, 3, 8),
+  };
+};
+const teach = (u: number): P3 => {
+  const j = Math.max(0, Math.sin(u * 2)) ** 2;
+  return {
+    ...base(4), lean: 2 + j * 2, twist: 4, hYaw: -22, hPitch: 2,
+    armL: L(4, 86 - j * 4, 4, 88), armR: L(4, 10, 10, 6),
+    legR: L(0, 4, 0, 3), legL: L(0, 6, 0, 4),
+  };
+};
+const confused = (u: number): P3 => {
+  const w = Math.sin(u * 2);
+  return {
+    ...base(0), lean: 1, side: -3 + w, hRoll: 12 + w * 6, hPitch: -3,
+    armR: L(150 + w * 4, 55, 197 + w * 6, -55), armL: L(2, 9, 18, 4),
+    legR: L(0, 4, 0, 3), legL: L(-2, 7, -3, 5),
+  };
+};
+const proud = (u: number): P3 => {
+  const b = Math.sin(u * 2);
+  return {
+    ...base(0), lean: -5 - b, hPitch: 8 + b * 2,
+    armR: L(-12, 42, 16, -46), armL: L(-12, 42, 16, -46),
+    legR: L(0, 9, 0, 6), legL: L(0, 9, 0, 6),
+  };
+};
+
+// ---------- ui ----------
+const Panel: React.FC<{x: number; y: number; w: number; h: number; title: string}> = ({x, y, w, h, title}) => (
+  <div style={{position: 'absolute', left: x, top: y, width: w, height: h, borderRadius: 26,
+    border: '1.5px solid rgba(255,60,85,0.22)', background: 'linear-gradient(180deg, rgba(255,40,70,0.05), rgba(0,0,0,0.12))',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)'}}>
+    <div style={{position: 'absolute', left: 40, top: 22, padding: '8px 16px', borderRadius: 30, background: 'linear-gradient(180deg,#e0142f,#a80d22)',
+      fontFamily: sans, fontWeight: 600, fontSize: 22, color: '#fff', boxShadow: '0 6px 18px rgba(255,20,50,0.25)'}}>{title}</div>
+  </div>
 );
-
-const Label: React.FC<{x: number; y: number; t: string; sub?: string}> = ({x, y, t, sub}) => (
-  <div style={{position: 'absolute', left: x - 150, top: y, width: 300, textAlign: 'center'}}>
-    <div style={{fontFamily: mono, fontSize: 17, letterSpacing: 4, color: '#ff4a62'}}>{t}</div>
-    {sub && <div style={{fontFamily: sans, fontWeight: 300, fontSize: 15, color: '#d8c9cd', marginTop: 4}}>{sub}</div>}
+const Lbl: React.FC<{x: number; y: number; t: string; sub: string}> = ({x, y, t, sub}) => (
+  <div style={{position: 'absolute', left: x - 120, top: y, width: 240, textAlign: 'center', fontFamily: sans}}>
+    <div style={{fontWeight: 600, fontSize: 22, color: '#fff'}}>{t}</div>
+    <div style={{fontWeight: 300, fontSize: 18, color: '#d9c6ca', marginTop: 2}}>{sub}</div>
   </div>
 );
 
 export const CharacterSheet: React.FC = () => {
   useFonts();
   const frame = useCurrentFrame();
-  const turn: [string, number][] = [['FRONT', 0], ['3/4 FRONT', 45], ['SIDE', 90], ['3/4 BACK', 135], ['BACK', 180]];
-  const acts: [string, string, P3][] = [
-    ['WALK', '3/4 · contact pose', walk(55, 1.25)],
-    ['PAINT', 'side · upstroke', paintUp(82)],
-    ['TEACH', '3/4 · pointing', teach(62)],
-    ['CONFUSED', 'front 3/4 · head scratch', confused(-28)],
-    ['PROUD', '3/4 · hands on hips', proud(24)],
+  const t = frame / 30;
+  const u = (t / 2) * TAU; // one loop every 2 s
+  const SC = 1.12;
+
+  const turn: [string, number][] = [['Front', 0], ['3/4 Front', 45], ['Side', 90], ['3/4 Back', 135], ['Back', 180]];
+  const tx = [195, 395, 595, 795, 995];
+
+  const lib: {name: string; P: P3}[] = [
+    {name: 'Idle', P: idle(u)},
+    {name: 'Walk', P: walk(58, u * 2)},
+    {name: 'Run', P: run(66, u * 3)},
+    {name: 'Paint', P: paint(u)},
+    {name: 'Teach / Point', P: teach(u)},
+    {name: 'Confused', P: confused(u)},
+    {name: 'Proud', P: proud(u)},
   ];
-  const xs = [260, 610, 960, 1310, 1660];
+  const lx = [170, 410, 660, 920, 1220, 1480, 1730];
+  const LY = 930, TY = 450;
+
+  // rig
+  const tpose: P3 = {...base(0), armR: L(0, 86, 0, 88), armL: L(0, 86, 0, 88), legR: L(0, 6, 0, 4), legL: L(0, 6, 0, 4)};
+  const J = joints(tpose);
+  const RX = 1330, RY = 512, RS = 1.45;
+  const rp = (q: {x: number; y: number}) => ({x: RX + q.x * RS, y: RY + q.y * RS});
+  const bones: [keyof typeof J, keyof typeof J][] = [
+    ['head', 'neck'], ['neck', 'pel'], ['neck', 'shR'], ['shR', 'elR'], ['elR', 'haR'], ['neck', 'shL'], ['shL', 'elL'], ['elL', 'haL'],
+    ['pel', 'hiR'], ['hiR', 'knR'], ['knR', 'anR'], ['pel', 'hiL'], ['hiL', 'knL'], ['knL', 'anL'],
+  ];
+
+  // paint prop: roller pressed on a wall
+  const PJ = joints(lib[3].P);
+  const px = lx[3], ps = SC;
+  const hand = {x: px + PJ.haR.x * ps, y: LY + PJ.haR.y * ps};
+  const hand2 = {x: px + PJ.haL.x * ps, y: LY + PJ.haL.y * ps};
+  const wallX = px + 84;
+  const roll = {x: wallX - 13, y: hand.y - 30};
+  const k = 0.5 - 0.5 * Math.cos(u * 2);
+
   return (
     <AbsoluteFill>
       <style>{fontCss}</style>
-      <Bg />
-      <div style={{position: 'absolute', left: 90, top: 46, fontFamily: serif, fontSize: 46, color: '#fff'}}>
-        The Painter <span style={{fontFamily: serifI, color: '#ff1f3d'}}>— 2.5D character study</span>
+      <AbsoluteFill style={{background: 'radial-gradient(ellipse 90% 80% at 50% 35%, #2c0710 0%, #1a0409 55%, #0c0205 100%)'}} />
+      <div style={{position: 'absolute', left: 72, top: 18, fontFamily: sans, fontWeight: 600, fontSize: 52, color: '#fff', transform: 'skewX(-9deg)', letterSpacing: -0.5}}>
+        The Painter — <span style={{color: RED}}>2D Character System</span>
       </div>
-      <div style={{position: 'absolute', right: 90, top: 64, fontFamily: mono, fontSize: 15, letterSpacing: 3, color: '#c9a9b0'}}>
-        3D SKELETON · FLAT 2D SHAPES · ANY ANGLE
+      <div style={{position: 'absolute', right: 52, top: 36, fontFamily: sans, fontWeight: 300, fontSize: 17, letterSpacing: 3, color: '#cdb9bd'}}>
+        VECTOR 2D &nbsp;&nbsp;|&nbsp;&nbsp; SKELETAL RIG &nbsp;&nbsp;|&nbsp;&nbsp; MULTI-ANGLE &nbsp;&nbsp;|&nbsp;&nbsp; <span style={{color: '#fff', fontWeight: 600}}>ANIMATION READY</span>
       </div>
-      <div style={{position: 'absolute', left: 90, top: 124, width: 1740, height: 1, background: 'linear-gradient(90deg,#ff1f3d,rgba(255,31,61,0))'}} />
-      <div style={{position: 'absolute', left: 90, top: 140, fontFamily: mono, fontSize: 14, letterSpacing: 4, color: '#8d6a72'}}>01 — TURNAROUND</div>
-      <div style={{position: 'absolute', left: 90, top: 590, fontFamily: mono, fontSize: 14, letterSpacing: 4, color: '#8d6a72'}}>02 — ACTING POSES</div>
+
+      <Panel x={28} y={92} w={1066} h={455} title="Character Turnaround (Multi-Angle)" />
+      <Panel x={1122} y={92} w={770} h={455} title="Skeletal Rig (2D)" />
+      <Panel x={28} y={573} w={1864} h={460} title="Animation Library (Examples)" />
+
       <svg width={1920} height={1080} style={{position: 'absolute'}}>
-        {turn.map(([, yaw], i) => <Puppet key={i} id={`t${i}`} P={base(yaw)} x={xs[i]} y={505} scale={1.42} />)}
-        {acts.map(([, , P], i) => <Puppet key={i} id={`a${i}`} P={P} x={xs[i]} y={960} scale={1.42} />)}
+        <defs>
+          <linearGradient id="wall" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#c8102e" /><stop offset="0.75" stopColor="#7a0a1c" /><stop offset="1" stopColor="#7a0a1c" stopOpacity="0" /></linearGradient>
+          <linearGradient id="wallDry" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#4a0a14" /><stop offset="1" stopColor="#4a0a14" stopOpacity="0" /></linearGradient>
+          <linearGradient id="rollG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ff5a70" /><stop offset="0.5" stopColor="#ff1f3d" /><stop offset="1" stopColor="#a3001b" /></linearGradient>
+        </defs>
+
+        {turn.map(([, yaw], i) => <Puppet key={i} id={`t${i}`} P={{...base(yaw), legR: L(0, 4, 0, 3), legL: L(0, 4, 0, 3)}} x={tx[i]} y={TY} scale={SC} />)}
+
+        {/* rig */}
+        <g opacity={0.92}><Puppet id="rig" P={tpose} x={RX} y={RY} scale={RS} /></g>
+        {bones.map(([a, b], i) => {
+          const A = rp(J[a]), B = rp(J[b]);
+          return <line key={i} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={RED} strokeWidth={2.6} strokeLinecap="round" opacity={0.85} />;
+        })}
+        {(Object.keys(J) as (keyof typeof J)[]).map((key, i) => {
+          const A = rp(J[key]);
+          return <g key={i}><circle cx={A.x} cy={A.y} r={7} fill="#fff" stroke={RED} strokeWidth={3} /><circle cx={A.x} cy={A.y} r={2.4} fill={RED} /></g>;
+        })}
+
+        {/* wall behind the painter */}
+        <rect x={wallX} y={LY - 290} width={84} height={300} fill="url(#wallDry)" />
+        <rect x={wallX} y={LY - 290} width={84} height={300} fill="url(#wall)" />
+        <rect x={wallX} y={roll.y - 30} width={8} height={70} fill="#ff4a62" opacity={0.6} />
+
+        {lib.map(({P}, i) => <Puppet key={i} id={`l${i}`} P={P} x={lx[i]} y={LY} scale={SC} />)}
+
+        {/* roller */}
+        <g>
+          <path d={`M${hand2.x},${hand2.y} L${hand.x},${hand.y} L${roll.x - 18},${roll.y + 26} L${roll.x - 2},${roll.y + 4}`} fill="none" stroke="#2b1a1f" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
+          <path d={`M${roll.x - 2},${roll.y + 4} L${roll.x - 2},${roll.y - 6}`} stroke="#9a9aa8" strokeWidth={5} strokeLinecap="round" />
+          <rect x={roll.x - 4} y={roll.y - 36} width={20} height={64} rx={10} fill="url(#rollG)" transform={`rotate(-8 ${roll.x + 6} ${roll.y - 4})`} />
+          <circle cx={hand.x} cy={hand.y} r={10.5} fill="#fff" />
+          <circle cx={hand2.x} cy={hand2.y} r={10.5} fill="#e9e9ef" />
+        </g>
+
+        {/* run speed lines */}
+        {[0, 1, 2, 3].map((i) => {
+          const off = ((t * 3 + i * 0.27) % 1);
+          const y = LY - 210 + i * 40;
+          const x = lx[2] - 55 - off * 50;
+          return <line key={i} x1={x - 55 + i * 8} y1={y} x2={x} y2={y} stroke="#ffffff" strokeOpacity={0.25 * (1 - off) + 0.05} strokeWidth={3} strokeLinecap="round" />;
+        })}
+
+        {/* confused: question mark + ticks */}
+        {(() => {
+          const hx = lx[5] + joints(lib[5].P).head.x * SC, hy = LY + joints(lib[5].P).head.y * SC;
+          const bob = Math.sin(u * 2) * 4;
+          return (
+            <g>
+              <text x={hx + 34} y={hy - 34 + bob} fontFamily="INT6, sans-serif" fontWeight={600} fontSize={54} fill={RED}>?</text>
+              {[-1, 0, 1].map((j) => {
+                const a = (-130 + j * 22) * Math.PI / 180;
+                return <line key={j} x1={hx + Math.cos(a) * 42} y1={hy + Math.sin(a) * 42} x2={hx + Math.cos(a) * 54} y2={hy + Math.sin(a) * 54} stroke={RED} strokeWidth={3} strokeLinecap="round" opacity={0.6 + 0.4 * Math.sin(u * 2 + j)} />;
+              })}
+            </g>
+          );
+        })()}
+
+        {/* proud: burst lines */}
+        {(() => {
+          const hx = lx[6] + joints(lib[6].P).head.x * SC, hy = LY + joints(lib[6].P).head.y * SC;
+          const p = 0.5 + 0.5 * Math.sin(u * 2);
+          return [-1, 1].flatMap((sd) => [-24, 0, 24].map((d, j) => {
+            const a = ((sd > 0 ? 0 : 180) + d * sd) * Math.PI / 180;
+            const r0 = 46 + p * 6, r1 = r0 + 16;
+            return <line key={`${sd}${j}`} x1={hx + Math.cos(a) * r0} y1={hy + Math.sin(a) * r0} x2={hx + Math.cos(a) * r1} y2={hy + Math.sin(a) * r1} stroke={RED} strokeWidth={3} strokeLinecap="round" />;
+          }));
+        })()}
       </svg>
-      {turn.map(([t, yaw], i) => <Label key={i} x={xs[i]} y={530} t={t} sub={`${yaw}°`} />)}
-      {acts.map(([t, s], i) => <Label key={i} x={xs[i]} y={985} t={t} sub={s} />)}
-      <AbsoluteFill style={{backgroundImage: GRAIN, opacity: 0.06, mixBlendMode: 'overlay'}} />
-      <span style={{display: 'none'}}>{frame}</span>
+
+      {/* checklist */}
+      {['Seamless Body', 'Bone Rig (2D)', 'Smooth Deformation', 'Multiple Animation', 'Remotion Ready'].map((s, i) => (
+        <div key={i} style={{position: 'absolute', left: 1580, top: 168 + i * 62, display: 'flex', alignItems: 'center', gap: 18, fontFamily: sans, fontWeight: 300, fontSize: 23, color: '#fff'}}>
+          <div style={{width: 30, height: 30, borderRadius: 15, background: 'linear-gradient(180deg,#e0142f,#9c0b20)', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
+            <svg width={16} height={16} viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </div>
+          {s}
+        </div>
+      ))}
+
+      {turn.map(([n, yaw], i) => <Lbl key={i} x={tx[i]} y={TY + 18} t={n} sub={`${yaw}°`} />)}
+      {lib.map(({name}, i) => <Lbl key={i} x={lx[i]} y={LY + 18} t={name} sub="(loop)" />)}
+      <AbsoluteFill style={{backgroundImage: GRAIN, opacity: 0.05, mixBlendMode: 'overlay'}} />
+      <span style={{display: 'none', fontFamily: mono}} />
     </AbsoluteFill>
   );
 };
@@ -69,7 +229,7 @@ export const Turntable: React.FC = () => {
   return (
     <AbsoluteFill>
       <style>{fontCss}</style>
-      <Bg />
+      <AbsoluteFill style={{background: 'radial-gradient(ellipse 80% 70% at 50% 40%, #3a0710 0%, #1c0408 55%, #0b0204 100%)'}} />
       <svg width={1920} height={1080} style={{position: 'absolute'}}>
         <Puppet id="tt" P={walk(yaw, phi)} x={960} y={850} scale={2.6} />
       </svg>

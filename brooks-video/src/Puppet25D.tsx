@@ -32,8 +32,8 @@ const dirOf = (s: number, ab: number, side: number): V => [
 ];
 
 // dimensions (model units)
-const THIGH = 50, SHIN = 48, ANK = 9, HIPW = 12;
-const TORSO = 64, SHW = 22, UARM = 34, FARM = 32, HEAD_R = 19, NECK = 9;
+const THIGH = 44, SHIN = 42, ANK = 11, HIPW = 13;
+const TORSO = 60, SHW = 23, UARM = 31, FARM = 29, HEAD_R = 24, NECK = 7;
 
 export const PITCH = 11;
 type Proj = {x: number; y: number; d: number};
@@ -126,8 +126,8 @@ export const solve = (P: P3) => {
     const fp = L.fp || 0;
     const fwd = pRot(rotFU([1, 0, 0], fp));
     const down: V = [0, 0, -1];
-    const heel = add(add(A, mul(down, ANK * 0.75)), mul(fwd, -7));
-    const toe = add(add(A, mul(down, ANK * 0.75)), mul(fwd, 21));
+    const heel = add(add(A, mul(down, ANK * 0.75)), mul(fwd, -9));
+    const toe = add(add(A, mul(down, ANK * 0.75)), mul(fwd, 15));
     return {Hp, K, A, heel, toe};
   };
   const legR = leg(1, P.legR), legL = leg(-1, P.legL);
@@ -146,7 +146,7 @@ export const Puppet: React.FC<{P: P3; x: number; y: number; scale?: number; id: 
   const lift = -S.minU;
   const pr = (v: V) => project([v[0], v[1], v[2] + lift], P.yaw);
   const parts: {d: number; el: React.ReactNode}[] = [];
-  const edge = (d: number) => (d < -6 ? '#8e8fa3' : '#c4c5d2');
+  const edge = (d: number) => (d < -6 ? '#7d7e92' : '#d3d4de');
   const tone = (d: number) => lerpHex('#ffffff', '#a9aab9', Math.min(1, Math.max(0, -d / 26)) * 0.85);
   const gr = (d: number) => (d < -6 ? `url(#${id}-limbFar)` : `url(#${id}-limb)`);
 
@@ -155,8 +155,8 @@ export const Puppet: React.FC<{P: P3; x: number; y: number; scale?: number; id: 
     const L = S[k];
     const hp = pr(L.Hp), kn = pr(L.K), an = pr(L.A), he = pr(L.heel), to = pr(L.toe);
     const dAvg = (hp.d + kn.d + an.d) / 3;
-    const leg = tube([hp, kn, an], [10.5, 8.0, 6.4]);
-    const foot = taper(he, to, 7.6, 6.6);
+    const leg = tube([hp, kn, an], [13.5, 11, 9.5]);
+    const foot = taper(he, to, 11.5, 10.5);
     parts.push({d: dAvg, el: (
       <g key={k}>
         <path d={leg} fill={edge(dAvg)} stroke={edge(dAvg)} strokeWidth={2.6} strokeLinejoin="round" />
@@ -168,8 +168,8 @@ export const Puppet: React.FC<{P: P3; x: number; y: number; scale?: number; id: 
 
   // torso: elliptic cross sections projected
   const levels = [
-    {t: -0.12, W: 30, Dp: 20}, {t: 0.05, W: 36, Dp: 23}, {t: 0.38, W: 32, Dp: 21},
-    {t: 0.72, W: 42, Dp: 25}, {t: 0.93, W: 44, Dp: 24},
+    {t: -0.2, W: 44, Dp: 28}, {t: 0.05, W: 50, Dp: 30}, {t: 0.4, W: 47, Dp: 29},
+    {t: 0.75, W: 52, Dp: 31}, {t: 0.94, W: 50, Dp: 29},
   ];
   const sideR: {x: number; y: number}[] = [], sideL: {x: number; y: number}[] = [];
   levels.forEach(({t, W, Dp}) => {
@@ -184,21 +184,21 @@ export const Puppet: React.FC<{P: P3; x: number; y: number; scale?: number; id: 
     sideL.push({x: cen.x + dy * hw, y: cen.y - dx * hw});
   });
   const top = pr(S.cRot([0, 0, TORSO * 1.04]));
-  const bot = pr([0, 0, -TORSO * 0.16]);
+  const bot = pr([0, 0, -TORSO * 0.3]);
   const torsoPath = closedSpline([bot, ...sideR, top, ...sideL.reverse()]);
   const torsoD = 0;
   parts.push({d: torsoD, el: (
     <g key="torso">
-      <path d={torsoPath} fill={`url(#${id}-torso)`} stroke="#c4c5d2" strokeWidth={1.3} />
+      <path d={torsoPath} fill={`url(#${id}-torso)`} />
       {/* belt line wraps around the hips */}
       {(() => {
         const pts: string[] = [];
         for (let a = -180; a <= 180; a += 12) {
-          const v = S.pRot([Math.cos(a * D2R) * 11.8, Math.sin(a * D2R) * 18.2, 4]);
+          const v = S.pRot([Math.cos(a * D2R) * 15.6, Math.sin(a * D2R) * 25.4, 2]);
           const q = pr(v);
           pts.push(`${q.d > pr([0, 0, 4]).d - 1 ? 'L' : 'M'}${q.x},${q.y}`);
         }
-        return <path d={pts.join(' ').replace(/^L/, 'M')} fill="none" stroke={COL.red} strokeWidth={4.2} strokeLinecap="round" opacity={0.95} />;
+        return <path d={pts.join(' ').replace(/^L/, 'M')} fill="none" stroke={COL.red} strokeWidth={6} strokeLinecap="round" opacity={0.95} />;
       })()}
     </g>
   )});
@@ -208,7 +208,7 @@ export const Puppet: React.FC<{P: P3; x: number; y: number; scale?: number; id: 
     const A = S[k];
     const s = pr(A.S), e = pr(A.E), h = pr(A.H);
     const dAvg = (s.d + e.d + h.d) / 3 + 1.5;
-    const arm = tube([s, e, h], [8.4, 6.6, 5.6]);
+    const arm = tube([s, e, h], [10.5, 9, 8]);
     let brush: React.ReactNode = null;
     if (k === 'armR' && P.brush) {
       const dir = S.cRot(dirOf(P.armR.s2 + (P.brushAng ?? 0), P.armR.ab2, 1));
@@ -224,7 +224,7 @@ export const Puppet: React.FC<{P: P3; x: number; y: number; scale?: number; id: 
       <g key={k}>
         <path d={arm} fill={edge(dAvg)} stroke={edge(dAvg)} strokeWidth={2.6} strokeLinejoin="round" />
         <path d={arm} fill={gr(dAvg)} />
-        <circle cx={h.x} cy={h.y} r={6.6} fill={tone(dAvg)} stroke={edge(dAvg)} strokeWidth={1.1} />
+        <circle cx={h.x} cy={h.y} r={10} fill={tone(dAvg)} />
         {brush}
       </g>
     )});
@@ -235,14 +235,14 @@ export const Puppet: React.FC<{P: P3; x: number; y: number; scale?: number; id: 
   const R = HEAD_R;
   const visorPts: string[] = [];
   for (let a = -95; a <= 95; a += 10) {
-    const v = S.hRot([Math.cos(a * D2R) * R * 1.62, Math.sin(a * D2R) * R * 0.93, R * 0.14 - Math.max(0, Math.cos(a * D2R)) * R * 0.32]);
+    const v = S.hRot([Math.cos(a * D2R) * R * 1.62, Math.sin(a * D2R) * R * 0.93, R * 0.3 - Math.max(0, Math.cos(a * D2R)) * R * 0.2]);
     const q = pr(add(S.head, v)); visorPts.push(`${q.x},${q.y}`);
   }
-  const visorC = pr(add(S.head, S.hRot([R * 1.2, 0, R * 0.12])));
+  const visorC = pr(add(S.head, S.hRot([R * 1.2, 0, R * 0.28])));
   const visorFront = visorC.d > hc.d;
   const rim: {x: number; y: number; d: number}[] = [];
   for (let a = 0; a <= 360; a += 10) {
-    const v = S.hRot([Math.cos(a * D2R) * R * 1.02, Math.sin(a * D2R) * R * 1.02, R * 0.16 - Math.cos(a * D2R) * R * 0.08]);
+    const v = S.hRot([Math.cos(a * D2R) * R * 1.02, Math.sin(a * D2R) * R * 1.02, R * 0.32 - Math.cos(a * D2R) * R * 0.06]);
     rim.push(pr(add(S.head, v)));
   }
   // cap: everything of the head circle above the rim (approx by polygon of rim front half + far top)
@@ -269,7 +269,7 @@ export const Puppet: React.FC<{P: P3; x: number; y: number; scale?: number; id: 
   parts.push({d: hc.d + 2, el: (
     <g key="head">
       {!visorFront && visor}
-      <circle cx={hc.x} cy={hc.y} r={R} fill={`url(#${id}-head)`} stroke="#c4c5d2" strokeWidth={1.3} />
+      <circle cx={hc.x} cy={hc.y} r={R} fill={`url(#${id}-head)`} />
       <clipPath id={`${id}-hclip`}><circle cx={hc.x} cy={hc.y} r={R} /></clipPath>
       <g clipPath={`url(#${id}-hclip)`}>
         <path d={capPoly} fill={`url(#${id}-cap)`} />
@@ -304,7 +304,7 @@ export const Puppet: React.FC<{P: P3; x: number; y: number; scale?: number; id: 
           <stop offset="0" stopColor="#ff3651" /><stop offset="1" stopColor="#99001a" />
         </linearGradient>
       </defs>
-      {shadow && <ellipse cx={0} cy={4} rx={56} ry={10} fill="#000" opacity={0.42} />}
+      {shadow && <ellipse cx={0} cy={4} rx={58} ry={9} fill="#000" opacity={0.42} />}
       {parts.map((p) => p.el)}
     </g>
   );
@@ -317,15 +317,15 @@ export const base = (yaw: number): P3 => ({
   armR: L(4, 9, 12, 6), armL: L(4, 9, 12, 6), legR: L(0, 3, 0, 2), legL: L(0, 3, 0, 2),
 });
 export const walk = (yaw: number, phi: number): P3 => {
-  const sR = Math.sin(phi), cR = Math.cos(phi);
-  const knee = (s: number, c: number) => 6 + 48 * Math.pow(Math.max(0, c), 1.6) * (s < 0.6 ? 1 : 0.7);
-  const th = 27;
-  const legFor = (s: number, c: number) => {
-    const a = th * s; return L(a, 3, a - knee(s, c), 2, s < -0.5 ? -18 * (-s - 0.5) * 2 : 0);
+  const sR = Math.sin(phi);
+  const leg = (ph: number) => {
+    const a = 26 * Math.sin(ph);
+    const knee = 5 + 52 * Math.pow(Math.max(0, Math.cos(ph + Math.PI / 6)), 1.5);
+    return L(a, 3, a - knee, 2, Math.cos(ph) > 0 && Math.sin(ph) < -0.3 ? -14 : 0);
   };
   return {
-    ...base(yaw), lean: 6, twist: -7 * sR, ptwist: 8 * sR, hYaw: 4 * sR,
-    legR: legFor(sR, cR), legL: legFor(-sR, -cR),
+    ...base(yaw), lean: 5, twist: -7 * sR, ptwist: 8 * sR, hYaw: 4 * sR,
+    legR: leg(phi), legL: leg(phi + Math.PI),
     armR: L(-24 * sR, 8, -24 * sR + 22 + 10 * Math.max(0, -sR), 6), armL: L(24 * sR, 8, 24 * sR + 22 + 10 * Math.max(0, sR), 6),
   };
 };
@@ -349,3 +349,14 @@ export const proud = (yaw: number): P3 => ({
   armR: L(-14, 40, 14, -44), armL: L(-14, 40, 14, -44),
   legR: L(0, 9, 0, 6), legL: L(0, 9, 0, 6),
 });
+
+// screen-space joints (model units, before the Puppet's translate/scale) for overlays / props
+export const joints = (P: P3) => {
+  const S = solve(P); const lift = -S.minU;
+  const pr = (v: V) => project([v[0], v[1], v[2] + lift], P.yaw);
+  return {
+    head: pr(S.head), neck: pr(S.chestTop), pel: pr(S.pel),
+    shR: pr(S.armR.S), elR: pr(S.armR.E), haR: pr(S.armR.H), shL: pr(S.armL.S), elL: pr(S.armL.E), haL: pr(S.armL.H),
+    hiR: pr(S.legR.Hp), knR: pr(S.legR.K), anR: pr(S.legR.A), hiL: pr(S.legL.Hp), knL: pr(S.legL.K), anL: pr(S.legL.A),
+  };
+};
