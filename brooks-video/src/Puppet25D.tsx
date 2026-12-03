@@ -56,6 +56,39 @@ const taper = (a: Proj, b: Proj, r0: number, r1: number) => {
   const circ = (o: Proj, r: number) => `M${o.x - r},${o.y} a${r},${r} 0 1 0 ${2 * r},0 a${r},${r} 0 1 0 ${-2 * r},0 Z`;
   return `M${p(a, r0, 1)} L${p(b, r1, 1)} L${p(b, r1, -1)} L${p(a, r0, -1)} Z ` + circ(a, r0) + ' ' + circ(b, r1);
 };
+// one smooth variable-width tube through joints (no seams / bumps at knees and elbows)
+const tube = (pts: Proj[], radii: number[]) => {
+  const P: {x: number; y: number; r: number}[] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    for (let j = 0; j < 14; j++) {
+      const t = j / 14; P.push({x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, r: radii[i] + (radii[i + 1] - radii[i]) * t});
+    }
+  }
+  const z = pts[pts.length - 1]; P.push({x: z.x, y: z.y, r: radii[radii.length - 1]});
+  // chaikin-smooth the centreline so bends are round
+  let Q = P;
+  for (let it = 0; it < 3; it++) {
+    const N: typeof P = [Q[0]];
+    for (let i = 0; i < Q.length - 1; i++) {
+      const a = Q[i], b = Q[i + 1];
+      N.push({x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25, r: a.r * 0.75 + b.r * 0.25});
+      N.push({x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75, r: a.r * 0.25 + b.r * 0.75});
+    }
+    N.push(Q[Q.length - 1]); Q = N;
+  }
+  const n = Q.length, Lf: string[] = [], Rt: string[] = [];
+  const tan = (i: number) => {
+    const a = Q[Math.max(0, i - 4)], b = Q[Math.min(n - 1, i + 4)];
+    const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l];
+  };
+  for (let i = 0; i < n; i++) {
+    const [tx, ty] = tan(i), q = Q[i];
+    Lf.push(`${q.x - ty * q.r},${q.y + tx * q.r}`); Rt.push(`${q.x + ty * q.r},${q.y - tx * q.r}`);
+  }
+  const e = Q[n - 1], s0 = Q[0];
+  return `M${Lf.join(' L')} A${e.r},${e.r} 0 0 0 ${Rt[n - 1]} L${Rt.slice().reverse().join(' L')} A${s0.r},${s0.r} 0 0 0 ${Lf[0]} Z`;
+};
 const closedSpline = (pts: {x: number; y: number}[]) => {
   const n = pts.length;
   let d = `M${pts[0].x},${pts[0].y}`;
@@ -113,7 +146,7 @@ export const Puppet: React.FC<{P: P3; x: number; y: number; scale?: number; id: 
   const lift = -S.minU;
   const pr = (v: V) => project([v[0], v[1], v[2] + lift], P.yaw);
   const parts: {d: number; el: React.ReactNode}[] = [];
-  const gapW = 3.2;
+  const edge = (d: number) => (d < -6 ? '#8e8fa3' : '#c4c5d2');
   const tone = (d: number) => lerpHex('#ffffff', '#a9aab9', Math.min(1, Math.max(0, -d / 26)) * 0.85);
   const gr = (d: number) => (d < -6 ? `url(#${id}-limbFar)` : `url(#${id}-limb)`);
 
@@ -122,12 +155,12 @@ export const Puppet: React.FC<{P: P3; x: number; y: number; scale?: number; id: 
     const L = S[k];
     const hp = pr(L.Hp), kn = pr(L.K), an = pr(L.A), he = pr(L.heel), to = pr(L.toe);
     const dAvg = (hp.d + kn.d + an.d) / 3;
-    const shapes = [taper(hp, kn, 10.5, 8.2), taper(kn, an, 8.2, 6.2)];
+    const leg = tube([hp, kn, an], [10.5, 8.0, 6.4]);
     const foot = taper(he, to, 7.6, 6.6);
     parts.push({d: dAvg, el: (
       <g key={k}>
-        {[...shapes, foot].map((s, i) => <path key={i} d={s} fill={COL.gap} stroke={COL.gap} strokeWidth={gapW * 2} strokeLinejoin="round" />)}
-        {shapes.map((s, i) => <path key={'f' + i} d={s} fill={gr(dAvg)} />)}
+        <path d={leg} fill={edge(dAvg)} stroke={edge(dAvg)} strokeWidth={2.6} strokeLinejoin="round" />
+        <path d={leg} fill={gr(dAvg)} />
         <path d={foot} fill={dAvg < -6 ? COL.redD : `url(#${id}-cap)`} />
       </g>
     )});
@@ -156,8 +189,7 @@ export const Puppet: React.FC<{P: P3; x: number; y: number; scale?: number; id: 
   const torsoD = 0;
   parts.push({d: torsoD, el: (
     <g key="torso">
-      <path d={torsoPath} fill={COL.gap} stroke={COL.gap} strokeWidth={gapW * 2} strokeLinejoin="round" />
-      <path d={torsoPath} fill={`url(#${id}-torso)`} />
+      <path d={torsoPath} fill={`url(#${id}-torso)`} stroke="#c4c5d2" strokeWidth={1.3} />
       {/* belt line wraps around the hips */}
       {(() => {
         const pts: string[] = [];
@@ -176,24 +208,23 @@ export const Puppet: React.FC<{P: P3; x: number; y: number; scale?: number; id: 
     const A = S[k];
     const s = pr(A.S), e = pr(A.E), h = pr(A.H);
     const dAvg = (s.d + e.d + h.d) / 3 + 1.5;
-    const shapes = [taper(s, e, 8.6, 6.8), taper(e, h, 6.8, 5.4)];
+    const arm = tube([s, e, h], [8.4, 6.6, 5.6]);
     let brush: React.ReactNode = null;
     if (k === 'armR' && P.brush) {
       const dir = S.cRot(dirOf(P.armR.s2 + (P.brushAng ?? 0), P.armR.ab2, 1));
       const b0 = pr(add(A.H, mul(dir, -6))), b1 = pr(add(A.H, mul(dir, 20))), b2 = pr(add(A.H, mul(dir, 34)));
       brush = (
         <g>
-          <path d={taper(b0, b1, 2.6, 2.6)} fill="#3a2a2e" stroke={COL.gap} strokeWidth={2} />
-          <path d={taper(b1, b2, 5.2, 6.4)} fill={paintTip || COL.red} stroke={COL.gap} strokeWidth={2} />
+          <path d={taper(b0, b1, 2.6, 2.6)} fill="#3a2a2e" stroke="#2a0a12" strokeWidth={1} />
+          <path d={taper(b1, b2, 5.2, 6.4)} fill={paintTip || COL.red} stroke="#2a0a12" strokeWidth={1} />
         </g>
       );
     }
     parts.push({d: dAvg, el: (
       <g key={k}>
-        {shapes.map((sh, i) => <path key={i} d={sh} fill={COL.gap} stroke={COL.gap} strokeWidth={gapW * 2} strokeLinejoin="round" />)}
-        <circle cx={h.x} cy={h.y} r={7.6 + gapW} fill={COL.gap} />
-        {shapes.map((sh, i) => <path key={'f' + i} d={sh} fill={gr(dAvg)} />)}
-        <circle cx={h.x} cy={h.y} r={7.6} fill={tone(dAvg)} />
+        <path d={arm} fill={edge(dAvg)} stroke={edge(dAvg)} strokeWidth={2.6} strokeLinejoin="round" />
+        <path d={arm} fill={gr(dAvg)} />
+        <circle cx={h.x} cy={h.y} r={6.6} fill={tone(dAvg)} stroke={edge(dAvg)} strokeWidth={1.1} />
         {brush}
       </g>
     )});
@@ -232,15 +263,13 @@ export const Puppet: React.FC<{P: P3; x: number; y: number; scale?: number; id: 
   const btn = pr(add(S.head, S.hRot([0, 0, R * 1.0])));
   const visor = (
     <g>
-      <polygon points={visorPts.join(' ')} fill={COL.gap} stroke={COL.gap} strokeWidth={gapW * 1.6} strokeLinejoin="round" />
-      <polygon points={visorPts.join(' ')} fill={`url(#${id}-visor)`} />
+      <polygon points={visorPts.join(' ')} fill={`url(#${id}-visor)`} stroke="#7a0016" strokeWidth={1.2} strokeLinejoin="round" />
     </g>
   );
   parts.push({d: hc.d + 2, el: (
     <g key="head">
       {!visorFront && visor}
-      <circle cx={hc.x} cy={hc.y} r={R + gapW} fill={COL.gap} />
-      <circle cx={hc.x} cy={hc.y} r={R} fill={`url(#${id}-head)`} />
+      <circle cx={hc.x} cy={hc.y} r={R} fill={`url(#${id}-head)`} stroke="#c4c5d2" strokeWidth={1.3} />
       <clipPath id={`${id}-hclip`}><circle cx={hc.x} cy={hc.y} r={R} /></clipPath>
       <g clipPath={`url(#${id}-hclip)`}>
         <path d={capPoly} fill={`url(#${id}-cap)`} />
