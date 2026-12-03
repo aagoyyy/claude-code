@@ -7,12 +7,19 @@ import rigJson from './proRig.json';
 type Pt = [number, number];
 type PartBox = {file: string; x: number; y: number; w: number; h: number};
 type ViewRig = {joints: Record<string, Pt | null>; parts: Record<string, PartBox>};
+type HandBox = PartBox & {wrist: Pt; dir: number; len: number};
 const RIG = rigJson as unknown as Record<string, ViewRig>;
+const HANDS = (rigJson as unknown as {hands: Record<string, HandBox>}).hands;
+const HS = 0.56; // body-part hands are drawn bigger than the turnaround figures
 
 export type ProView = 'front' | 'q_front' | 'side' | 'q_back' | 'back';
 // angles in degrees, screen plane, clockwise positive, for the right-facing figure.
 // u = upper arm, f = forearm (relative), t = thigh, s = shin (relative). A = screen-left limb, B = screen-right limb.
-export type ProPose = Partial<Record<'torso' | 'head' | 'uA' | 'fA' | 'uB' | 'fB' | 'tA' | 'sA' | 'tB' | 'sB' | 'dx' | 'dy', number>>;
+export type HandName = 'open' | 'fist' | 'up' | 'relax' | 'point';
+export type ProPose = Partial<Record<'torso' | 'head' | 'uA' | 'fA' | 'uB' | 'fB' | 'tA' | 'sA' | 'tB' | 'sB' | 'dx' | 'dy' | 'hrA' | 'hrB', number>> & {
+  handA?: HandName; handB?: HandName; mirA?: boolean; mirB?: boolean; // swap-in hand sprites (hr = extra hand rotation)
+};
+const deg = (a: Pt, b: Pt) => (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
 
 const rot = (p: Pt, c: Pt, a: number): Pt => {
   const r = (a * Math.PI) / 180, dx = p[0] - c[0], dy = p[1] - c[1];
@@ -39,7 +46,12 @@ export const proFK = (v: ProView, P: ProPose) => {
     const L = limbSrc(v, s);
     const u = P[`u${s}`] ?? 0, f = P[`f${s}`] ?? 0, t = P[`t${s}`] ?? 0, sh = P[`s${s}`] ?? 0;
     const S = g('sh' + L), E = g('el' + L), W = g('wr' + L);
-    const tip: Pt = [W[0] + (W[0] - E[0]) * 0.55, W[1] + (W[1] - E[1]) * 0.55];
+    const hn = P[`hand${s}`];
+    let tip: Pt = [W[0] + (W[0] - E[0]) * 0.55, W[1] + (W[1] - E[1]) * 0.55];
+    if (hn) {
+      const a = ((deg(E, W) + (P[`hr${s}`] ?? 0)) * Math.PI) / 180, l = HANDS[hn].len * HS * 0.8;
+      tip = [W[0] + Math.cos(a) * l, W[1] + Math.sin(a) * l];
+    }
     out['sh' + s] = T(S);
     out['el' + s] = T(rot(E, S, u));
     out['wr' + s] = T(rot(rot(W, E, f), S, u));
@@ -86,14 +98,23 @@ export const ProFigure: React.FC<{view: ProView; P: ProPose; x: number; y: numbe
     if (!b) return null;
     return (
       <image key={key ?? name} href={staticFile('pro/' + b.file)} x={b.x} y={b.y} width={b.w} height={b.h} transform={transform}
-        preserveAspectRatio="none" style={dark ? {filter: 'brightness(0.74) saturate(0.85)'} : undefined} />
+        preserveAspectRatio="none" style={dark ? {filter: 'brightness(0.86) saturate(0.9)'} : undefined} />
     );
   };
   const arm = (s: 'A' | 'B') => {
     const L = limbSrc(v, s), dark = v === 'side' && s === 'B';
     const uT = `${torsoT} ${tr(j['sh' + L], P[`u${s}`] ?? 0)}`;
     const fT = `${uT} ${tr(j['el' + L], P[`f${s}`] ?? 0)}`;
-    return [img('uarm' + L, uT, dark, 'u' + s), img('farm' + L, fT, dark, 'f' + s)];
+    const hn = P[`hand${s}`];
+    if (!hn) return [img('uarm' + L, uT, dark, 'u' + s), img('farm' + L, fT, dark, 'f' + s)];
+    const H = HANDS[hn], W = j['wr' + L], E = j['el' + L];
+    const a = deg(E, W) + (P[`hr${s}`] ?? 0) - H.dir;
+    const hT = `${fT} translate(${W[0]} ${W[1]}) rotate(${a.toFixed(3)}) scale(${HS} ${HS * (P[`mir${s}`] ? -1 : 1)}) translate(${-H.wrist[0]} ${-H.wrist[1]})`;
+    return [
+      img('uarm' + L, uT, dark, 'u' + s), img('farm' + L + '_nh', fT, dark, 'f' + s),
+      <image key={'h' + s} href={staticFile('pro/' + H.file)} x={H.x} y={H.y} width={H.w} height={H.h} transform={hT}
+        preserveAspectRatio="none" style={dark ? {filter: 'brightness(0.86) saturate(0.9)'} : undefined} />,
+    ];
   };
   const leg = (s: 'A' | 'B') => {
     const L = limbSrc(v, s), dark = v === 'side' && s === 'B';
@@ -102,15 +123,23 @@ export const ProFigure: React.FC<{view: ProView; P: ProPose; x: number; y: numbe
     return [img('thigh' + L, (dark ? 'translate(-4 0) ' : '') + tT, dark, 't' + s), img('shin' + L, (dark ? 'translate(-4 0) ' : '') + sT, dark, 's' + s)];
   };
   const torso = img('torso', torsoT);
+  // trouser fill between the thighs so the background never shows through the crotch seam
+  const fk = proFK(v, P);
+  const crotch = v === 'side' ? null : (() => {
+    const a = fk.hiA, b = fk.hiB, ka = fk.knA, kb = fk.knB;
+    const lerp = (p: Pt, q: Pt, k: number): Pt => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+    const pts = [[a[0], a[1] - 6], [b[0], b[1] - 6], lerp(b, kb, 0.55), lerp(a, ka, 0.55)];
+    return <polygon key="crotch" points={pts.map((p) => p.join(',')).join(' ')} fill="#1d2640" />;
+  })();
   const head = img('head', `${torsoT} ${tr(j.neck, P.head ?? 0)}`);
 
   let order: React.ReactNode[];
   switch (v) {
-    case 'front': order = [leg('A'), leg('B'), torso, head, arm('A'), arm('B')]; break;
-    case 'q_front': order = [arm('B'), leg('B'), leg('A'), torso, head, arm('A')]; break;
+    case 'front': order = [crotch, leg('A'), leg('B'), torso, head, arm('A'), arm('B')]; break;
+    case 'q_front': order = [arm('B'), crotch, leg('B'), leg('A'), torso, head, arm('A')]; break;
     case 'side': order = [arm('B'), leg('B'), leg('A'), torso, head, arm('A')]; break;
-    case 'q_back': order = [arm('A'), leg('A'), leg('B'), torso, arm('B'), head]; break;
-    default: order = [leg('A'), leg('B'), torso, arm('A'), arm('B'), head];
+    case 'q_back': order = [arm('A'), crotch, leg('A'), leg('B'), torso, arm('B'), head]; break;
+    default: order = [crotch, leg('A'), leg('B'), torso, arm('A'), arm('B'), head];
   }
   const sx = (flip ? -1 : 1) * scale;
   return (
@@ -148,30 +177,34 @@ export const proRun = (phi: number): ProPose => {
   const LA = leg(phi), LB = leg(phi + Math.PI);
   const sA = Math.sin(phi);
   return {
-    torso: -11, head: 7, tA: LA.t, sA: LA.s, tB: LB.t, sB: LB.s,
-    uA: 42 * sA, fA: -88, uB: -42 * sA, fB: -88, dy: -6 * Math.abs(Math.cos(phi)),
+    torso: -14, head: 9, tA: LA.t, sA: LA.s, tB: LB.t, sB: LB.s,
+    uA: -16 + 34 * sA, fA: -92 - 10 * Math.max(0, -sA),
+    // far arm stays tucked behind the body so its sleeve never sticks out of the back
+    uB: Math.min(6, -16 - 34 * sA), fB: -100 - 10 * Math.max(0, sA),
+    handA: 'fist', handB: 'fist', hrA: -10, hrB: -10, dy: -6 * Math.abs(Math.cos(phi)),
   };
 };
-// back view, both hands on a roller pole pushing it up and down the wall
+// back view: right arm raised holding the roller, left arm relaxed
 export const proPaint = (u: number): ProPose => {
   const k = 0.5 - 0.5 * Math.cos(u * 2);
   return {
-    torso: 2 * Math.sin(u * 2), head: -2 + 2 * k,
-    uB: -(128 + 22 * k), fB: -(62 - 14 * k), uA: 130 + 22 * k, fA: 56 - 14 * k,
-    tA: 2, tB: -3, sB: 2,
+    torso: 1.5 * Math.sin(u * 2), head: -3 + 2 * k,
+    uB: -150 - 10 * k, fB: -40 + 34 * k, handB: 'fist', hrB: 0,
+    uA: 4 + 2 * k, fA: -3, tA: 2, tB: -3, sB: 2,
   };
 };
-// 3/4 front, far arm points to the right
+// 3/4 front, arm pointing to the right with the pointing hand
 export const proTeach = (u: number): ProPose => {
   const p = Math.max(0, Math.sin(u * 2)) ** 2;
-  return {torso: -1 - p, head: -3 - 2 * p, uB: -96 + 6 * p, fB: -6 - 4 * p, uA: 6, fA: -14, tA: 1, tB: -2};
+  return {torso: -1 - p, head: -3 - 2 * p, uB: -84 + 4 * p, fB: -4 - 3 * p, handB: 'point', uA: 5, fA: -8, tA: 1, tB: -2};
 };
+// scratching the head with the screen-left hand
 export const proConfused = (u: number): ProPose => {
   const w = Math.sin(u * 2);
-  return {torso: 1.5, head: -9 + 3 * w, uB: -120 + 3 * w, fB: -116 + 6 * w, uA: 3, fA: -2};
+  return {torso: -1.5, head: 7 - 3 * w, uA: 122 - 3 * w, fA: 114 - 6 * w, uB: -3, fB: 2};
 };
 export const proProud = (u: number): ProPose => {
   const b = Math.sin(u * 2);
-  return {torso: 0, head: 1.2 * b, uA: 25, fA: -86, uB: -25, fB: 86, dy: -1.5 * (0.5 + 0.5 * b)};
+  return {torso: 0, head: 1.2 * b, uA: 30, fA: -88, uB: -30, fB: 88, dy: -1.5 * (0.5 + 0.5 * b)};
 };
-export const proT: ProPose = {uA: 82, fA: 0, uB: -82, fB: 0, tA: 4, tB: -4};
+export const proT: ProPose = {uA: 78, fA: 6, uB: -77, fB: -11, tA: 3, tB: -3};

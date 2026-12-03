@@ -42,9 +42,9 @@ export const ProCharacterSheet: React.FC = () => {
 
   // paint: roller pole held in both hands, wall in front of him
   const pp = proPlace('back', lib[3].P, lx[3], LY, SC);
-  const hA = pp.map(pp.fk.haA), hB = pp.map(pp.fk.haB);
-  const mid = {x: (hA.x + hB.x) / 2, y: (hA.y + hB.y) / 2};
-  const roll = {x: mid.x + 16, y: mid.y - 30};
+  const hB = pp.map(pp.fk.haB);
+  const mid = {x: hB.x, y: hB.y};
+  const roll = {x: mid.x + 14, y: mid.y - 40};
   const WL = lx[3] - 125, WR = lx[3] + 125, WT = LY - 368, WB = LY - 22;
 
   // confused / proud markers follow the head
@@ -103,7 +103,7 @@ export const ProCharacterSheet: React.FC = () => {
         <rect x={roll.x - 34} y={roll.y - 8} width={68} height={10} fill="#ff4a62" opacity={0.7} />
         {[1, 2, 3].map((i) => <line key={i} x1={WL} y1={WT + i * 82} x2={WR} y2={WT + i * 82} stroke="#000" strokeOpacity={0.18} />)}
         <g>
-          <path d={`M${mid.x},${mid.y + 26} L${roll.x},${roll.y + 20}`} stroke="#2b1a1f" strokeWidth={7} strokeLinecap="round" />
+          <path d={`M${mid.x},${mid.y + 6} L${roll.x},${roll.y + 20}`} stroke="#2b1a1f" strokeWidth={7} strokeLinecap="round" />
           <path d={`M${roll.x},${roll.y + 20} L${roll.x},${roll.y + 12} M${roll.x - 30},${roll.y + 12} L${roll.x + 30},${roll.y + 12}`} stroke="#9a9aa8" strokeWidth={4} strokeLinecap="round" fill="none" />
           <rect x={roll.x - 34} y={roll.y - 10} width={68} height={22} rx={11} fill="#f4f4f6" stroke={RED} strokeWidth={3} />
         </g>
@@ -127,7 +127,7 @@ export const ProCharacterSheet: React.FC = () => {
         {(() => {
           const h = headPt(5);
           const bob = Math.sin(u * 2) * 4;
-          return <text x={h.x - 70} y={h.y + 10 + bob} fontFamily="INT6, sans-serif" fontWeight={600} fontSize={54} fill={RED}>?</text>;
+          return <text x={h.x + 38} y={h.y + 12 + bob} fontFamily="INT6, sans-serif" fontWeight={600} fontSize={54} fill={RED}>?</text>;
         })()}
 
         {/* proud: burst lines */}

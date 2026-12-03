@@ -48,6 +48,20 @@ def seg_dist(px, py, a, b):
 ARM_POLY = {'side': [(607, 130), (613, 123), (626, 122), (634, 130), (637, 150), (637, 182), (635, 198), (630, 203), (631, 216), (640, 223), (646, 236), (645, 250), (635, 257), (625, 256), (619, 245), (615, 226), (612, 206), (607, 199), (606, 183), (606, 150)]}
 
 rig = {}
+
+def save(view, name, m, part_src, x0, y0, store=None):
+    ys, xs = np.where(m)
+    bx0, bx1, by0, by1 = xs.min() - 2, xs.max() + 3, ys.min() - 2, ys.max() + 3
+    sub = m[by0:by1, bx0:bx1]
+    rgb = part_src[y0 + by0:y0 + by1, x0 + bx0:x0 + bx1].astype(np.uint8)
+    A = Image.fromarray((sub * 255).astype(np.uint8))
+    big = (A.width * SS, A.height * SS)
+    A = A.resize(big, Image.BILINEAR).filter(ImageFilter.GaussianBlur(0.9))
+    C = Image.fromarray(rgb).resize(big, Image.LANCZOS)
+    C.putalpha(A)
+    fn = f'{view}_{name}.png'
+    C.save(f'{OUT}/{fn}')
+    (store if store is not None else rig[view]['parts'])[name] = {'file': fn, 'x': int(x0 + bx0), 'y': int(y0 + by0), 'w': int(bx1 - bx0), 'h': int(by1 - by0)}
 for view, j in J.items():
     x0, y0, x1, y1 = j['box']
     fg = fg_mask(j['box'], j['th'])
@@ -163,17 +177,32 @@ for view, j in J.items():
                     edge_x = xs_[0] if side_ == 0 else xs_[-1]
                     part_src[y0 + r, x0 + edge_x] = (34, 36, 46)
                     m[r, xs_] = True
-        ys, xs = np.where(m)
-        bx0, bx1, by0, by1 = xs.min() - 2, xs.max() + 3, ys.min() - 2, ys.max() + 3
-        sub = m[by0:by1, bx0:bx1]
-        rgb = part_src[y0 + by0:y0 + by1, x0 + bx0:x0 + bx1].astype(np.uint8)
-        A = Image.fromarray((sub * 255).astype(np.uint8))
-        big = (A.width * SS, A.height * SS)
-        A = A.resize(big, Image.BILINEAR).filter(ImageFilter.GaussianBlur(0.9))
-        C = Image.fromarray(rgb).resize(big, Image.LANCZOS)
-        C.putalpha(A)
-        fn = f'{view}_{name}.png'
-        C.save(f'{OUT}/{fn}')
-        rig[view]['parts'][name] = {'file': fn, 'x': int(x0 + bx0), 'y': int(y0 + by0), 'w': int(bx1 - bx0), 'h': int(by1 - by0)}
+        save(view, name, m, part_src, x0, y0)
+        if name.startswith('farm'):
+            # forearm without the hand, so other hand sprites can be attached at the wrist
+            E, Wr = np.array(j['el' + name[-1]], float), np.array(j['wr' + name[-1]], float)
+            d = Wr - E; L2 = (d ** 2).sum()
+            tt = ((px - E[0]) * d[0] + (py - E[1]) * d[1]) / L2
+            save(view, name + '_nh', m & (tt <= 1.04), part_src, x0, y0)
+            rig[view].setdefault('handLen', {})[name[-1]] = float((tt[m].max() - 1) * np.sqrt(L2))
     print(view, sorted(rig[view]['parts']))
+
+# ---- hand sprites from the "Body Parts" panel: box, wrist point, direction wrist->fingers (deg) ----
+HANDS = {
+ 'open':  dict(box=(1110, 850, 1152, 906), wrist=(1131, 899), dir=-90),
+ 'fist':  dict(box=(1156, 853, 1196, 906), wrist=(1175, 899), dir=-90),
+ 'up':    dict(box=(1201, 845, 1243, 906), wrist=(1220, 899), dir=-90),
+ 'relax': dict(box=(1106, 912, 1146, 984), wrist=(1126, 921), dir=90),
+ 'point': dict(box=(1156, 922, 1222, 965), wrist=(1164, 942), dir=0),
+}
+rig['hands'] = {}
+for hn, h in HANDS.items():
+    x0, y0, x1, y1 = h['box']
+    m = fg_mask(h['box'], 150)
+    m = ndi.binary_fill_holes(m)
+    store = {}
+    save('hand', hn, m, im, x0, y0, store)
+    store[hn].update(wrist=list(h['wrist']), dir=h['dir'], len=float(np.hypot(*(np.array(np.where(m))[::-1].T + [x0, y0] - np.array(h['wrist'])).T).max()))
+    rig['hands'][hn] = store[hn]
+print('hands', {k: round(v['len'], 1) for k, v in rig['hands'].items()}, 'turnaround hand len', {v: rig[v].get('handLen') for v in J})
 json.dump(rig, open('src/proRig.json', 'w'), indent=1)

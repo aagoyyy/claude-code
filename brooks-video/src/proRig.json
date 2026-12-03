@@ -91,6 +91,13 @@
     "w": 21,
     "h": 77
    },
+   "farmA_nh": {
+    "file": "front_farmA_nh.png",
+    "x": 317,
+    "y": 181,
+    "w": 21,
+    "h": 50
+   },
    "thighA": {
     "file": "front_thighA.png",
     "x": 337,
@@ -119,6 +126,13 @@
     "w": 22,
     "h": 78
    },
+   "farmB_nh": {
+    "file": "front_farmB_nh.png",
+    "x": 399,
+    "y": 181,
+    "w": 22,
+    "h": 47
+   },
    "thighB": {
     "file": "front_thighB.png",
     "x": 367,
@@ -133,6 +147,10 @@
     "w": 43,
     "h": 117
    }
+  },
+  "handLen": {
+   "A": 27.828744570861332,
+   "B": 31.750975730044157
   }
  },
  "q_front": {
@@ -227,6 +245,13 @@
     "w": 34,
     "h": 79
    },
+   "farmA_nh": {
+    "file": "q_front_farmA_nh.png",
+    "x": 460,
+    "y": 182,
+    "w": 28,
+    "h": 50
+   },
    "thighA": {
     "file": "q_front_thighA.png",
     "x": 471,
@@ -255,6 +280,13 @@
     "w": 21,
     "h": 76
    },
+   "farmB_nh": {
+    "file": "q_front_farmB_nh.png",
+    "x": 530,
+    "y": 183,
+    "w": 21,
+    "h": 45
+   },
    "thighB": {
     "file": "q_front_thighB.png",
     "x": 500,
@@ -269,6 +301,10 @@
     "w": 50,
     "h": 114
    }
+  },
+  "handLen": {
+   "A": 31.917904071182004,
+   "B": 31.921916930031077
   }
  },
  "side": {
@@ -345,6 +381,13 @@
     "w": 48,
     "h": 79
    },
+   "farmA_nh": {
+    "file": "side_farmA_nh.png",
+    "x": 602,
+    "y": 181,
+    "w": 39,
+    "h": 49
+   },
    "thighA": {
     "file": "side_thighA.png",
     "x": 600,
@@ -359,6 +402,9 @@
     "w": 64,
     "h": 115
    }
+  },
+  "handLen": {
+   "A": 34.44688218558672
   }
  },
  "q_back": {
@@ -453,6 +499,13 @@
     "w": 21,
     "h": 74
    },
+   "farmA_nh": {
+    "file": "q_back_farmA_nh.png",
+    "x": 697,
+    "y": 182,
+    "w": 21,
+    "h": 49
+   },
    "thighA": {
     "file": "q_back_thighA.png",
     "x": 711,
@@ -481,6 +534,13 @@
     "w": 28,
     "h": 84
    },
+   "farmB_nh": {
+    "file": "q_back_farmB_nh.png",
+    "x": 759,
+    "y": 183,
+    "w": 26,
+    "h": 45
+   },
    "thighB": {
     "file": "q_back_thighB.png",
     "x": 729,
@@ -495,6 +555,10 @@
     "w": 58,
     "h": 115
    }
+  },
+  "handLen": {
+   "A": 26.32117967744042,
+   "B": 40.0
   }
  },
  "back": {
@@ -589,6 +653,13 @@
     "w": 24,
     "h": 78
    },
+   "farmA_nh": {
+    "file": "back_farmA_nh.png",
+    "x": 817,
+    "y": 181,
+    "w": 22,
+    "h": 49
+   },
    "thighA": {
     "file": "back_thighA.png",
     "x": 838,
@@ -617,6 +688,13 @@
     "w": 24,
     "h": 78
    },
+   "farmB_nh": {
+    "file": "back_farmB_nh.png",
+    "x": 901,
+    "y": 181,
+    "w": 21,
+    "h": 49
+   },
    "thighB": {
     "file": "back_thighB.png",
     "x": 869,
@@ -631,6 +709,77 @@
     "w": 42,
     "h": 116
    }
+  },
+  "handLen": {
+   "A": 31.536962440920018,
+   "B": 30.81039577488219
+  }
+ },
+ "hands": {
+  "open": {
+   "file": "hand_open.png",
+   "x": 1115,
+   "y": 856,
+   "w": 31,
+   "h": 46,
+   "wrist": [
+    1131,
+    899
+   ],
+   "dir": -90,
+   "len": 41.19465984809196
+  },
+  "fist": {
+   "file": "hand_fist.png",
+   "x": 1161,
+   "y": 859,
+   "w": 30,
+   "h": 43,
+   "wrist": [
+    1175,
+    899
+   ],
+   "dir": -90,
+   "len": 38.2099463490856
+  },
+  "up": {
+   "file": "hand_up.png",
+   "x": 1206,
+   "y": 850,
+   "w": 32,
+   "h": 52,
+   "wrist": [
+    1220,
+    899
+   ],
+   "dir": -90,
+   "len": 47.0
+  },
+  "relax": {
+   "file": "hand_relax.png",
+   "x": 1111,
+   "y": 917,
+   "w": 32,
+   "h": 64,
+   "wrist": [
+    1126,
+    921
+   ],
+   "dir": 90,
+   "len": 57.0087712549569
+  },
+  "point": {
+   "file": "hand_point.png",
+   "x": 1160,
+   "y": 928,
+   "w": 57,
+   "h": 32,
+   "wrist": [
+    1164,
+    942
+   ],
+   "dir": 0,
+   "len": 50.80354318352215
   }
  }
 }
