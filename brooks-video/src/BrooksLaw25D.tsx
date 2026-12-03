@@ -2,11 +2,17 @@ import React from 'react';
 import {AbsoluteFill, Audio, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Puppet, base, walk, joints, P3, Limb} from './Puppet25D';
 import {
-  Background, Bokeh, Cap, DURATION, FENCE_H, FPS, GRAIN, HOUR, Particles, Picket, PICKETS, RED, SP, T0, Words,
-  clamp, easeIO, easeOut, fontCss, helpP, hourAt, mono, sans, serifI, smooth, soloP, useFonts, PW
+  Background, Bokeh, Cap, FENCE_H, FPS, GRAIN, Particles, Picket, PICKETS, RED, SP, T0, Words,
+  clamp, easeIO, easeOut, fontCss, helpP, mono, sans, serifI, smooth, soloP, useFonts, PW
 , RED_D} from './BrooksLaw';
 
-export {FPS, DURATION};
+// slower, calmer timeline than v5: one "hour" = 1.6 s
+export const HOUR = 1.6;
+export const DURATION = 29;
+const hourAt = (t: number) => clamp((t - T0) / HOUR, 0, 11);
+const TM = (x: number) => 1 + (x - 1) * (HOUR / 0.9); // map v5 timeline seconds
+const FS = 9; // shift for the final statement
+export {FPS};
 const D = Math.PI / 180;
 const WHITE = '#f7f7fa';
 const BACK = '#bfc0c9';
@@ -118,17 +124,17 @@ const paintBack = (k: number, t: number): P3 => ({
   legR: Lb(5, 7, 2, 4), legL: Lb(-7 + Math.sin(t * 2) * 1.5, 7, -11, 4, 6),
 });
 const teachP = (t: number): P3 => {
-  const g = Math.sin(t * 5.2);
+  const g = Math.sin(t * 3.4);
   return {...base(52), lean: 3 + g * 1.5, twist: -10, hYaw: 8 + g * 4, hPitch: -2,
     armR: Lb(112 + g * 8, 24, 120 + g * 10, 18), armL: Lb(-14, 40, 16, -44), legR: Lb(6, 6, 2, 3), legL: Lb(-6, 6, -9, 3)};
 };
 const listenP = (t: number, i: number): P3 => {
-  const nod = Math.sin((t - i * 0.18) * 4.2);
+  const nod = Math.sin((t - i * 0.18) * 3.0);
   return {...base(-62 + i * 6), lean: 3 + nod * 1.5, hPitch: nod * 7, hRoll: i === 2 ? 8 : 0,
     armR: Lb(3, 9, 10, 6), armL: Lb(3, 9, 10, 6), legR: Lb(1, 4, 0, 3), legL: Lb(-1, 5, -2, 3)};
 };
 const proudP = (t: number, yaw: number): P3 => {
-  const b = Math.sin(t * 4);
+  const b = Math.sin(t * 2.6);
   return {...base(yaw), lean: -5 - b, hPitch: 8 + b * 2, armR: Lb(-12, 42, 16, -46), armL: Lb(-12, 42, 16, -46), legR: Lb(0, 9, 0, 6), legL: Lb(0, 9, 0, 6)};
 };
 
@@ -152,7 +158,7 @@ const mainFig = (tt: number, solo: boolean): Fig => {
   const k = Math.min(Math.floor(h), dH - 1);
   const f = over ? 0.85 : h - k;
   const x0 = standX(k, solo), x1 = k + 1 < dH ? standX(k + 1, solo) : x0;
-  const s = clamp((f - 0.8) / 0.2, 0, 1);
+  const s = clamp((f - 0.74) / 0.26, 0, 1);
   const moving = Math.abs(x1 - x0) > 1 && !over;
   const x = lerp(x0, x1, easeInOut(s)) + (solo ? 0 : kickX(tt, 0));
   const sk = strokeK(f);
@@ -170,7 +176,7 @@ const mainFig = (tt: number, solo: boolean): Fig => {
     const wJ = smooth(h, 6.0, 6.4) * (1 - smooth(h, 8.8, 9.3));
     P = lerpP(P, teachP(tt), easeBack(wT, 1.2));
     paintW *= 1 - wT;
-    if (wJ > 0) P = {...P, side: P.side + 6 * bumpSq(tt, 0), hYaw: P.hYaw + 30 * wJ * Math.max(0, Math.sin(tt * 3))};
+    if (wJ > 0) P = {...P, side: P.side + 6 * bumpSq(tt, 0), hYaw: P.hYaw + 30 * wJ * Math.max(0, Math.sin(tt * 2))};
   }
   P = lerpP(P, proudP(tt, solo ? 14 : 20), easeBack(wDone, 1.1));
   paintW *= 1 - clamp(wDone * 2, 0, 1);
@@ -190,7 +196,7 @@ const helperLayout = (tt: number, i: number) => {
   const stand = xT(3, false) + 170 + i * 92;
   const from = PICKETS * SP + 120 + i * 60;
   const a = lerp(from, stand, enter);
-  const jamX = mx + 70 * (i + 1) + Math.sin(tt * 4 + i * 2.1) * 7 * jw;
+  const jamX = mx + 70 * (i + 1) + Math.sin(tt * 2.6 + i * 2.1) * 7 * jw;
   const b = lerp(a, jamX, toJam);
   return lerp(b, END_POS[i] - ROLL_DX, spread) + kickX(tt, i + 1);
 };
@@ -207,8 +213,8 @@ const helperFig = (tt: number, i: number): Fig => {
   if (i === 2) { const w = smooth(h, 3.6, 3.9) * (1 - smooth(h, 4.8, 5.1)); P = lerpP(P, {...P, armL: Lb(150, 55, 197, -55), hRoll: -12}, easeBack(w, 1.4)); }
   const ph = (((tt - T0) / HOUR + i * 0.37) % 1 + 1) % 1;
   const sk = strokeK(ph);
-  const jamPaint = paintBack(0.25 + 0.3 * Math.sin(tt * 6 + i), tt + i);
-  const jp = {...jamPaint, side: 7 * bumpSq(tt, i + 1), hYaw: -40 * Math.max(0, Math.sin(tt * 2.6 + i * 1.7))};
+  const jamPaint = paintBack(0.3 + 0.35 * Math.sin(tt * 3.6 + i), tt + i);
+  const jp = {...jamPaint, side: 7 * bumpSq(tt, i + 1), hYaw: -40 * Math.max(0, Math.sin(tt * 1.8 + i * 1.7))};
   P = lerpP(P, jp, easeBack(wJ, 1.2));
   P = lerpP(P, paintBack(sk, tt + i), wP * (1 - wDone));
   P = lerpP(P, proudP(tt + i, 20 - i * 12), easeBack(wDone, 1.1));
@@ -222,7 +228,7 @@ const helperFig = (tt: number, i: number): Fig => {
   const sq = ss >= 0 && ss < 0.6 ? Math.exp(-ss * 9) * Math.cos(ss * 26) : 0;
   const sy = 1 - 0.07 * sq - 0.08 * bumpSq(tt, i + 1);
   const rollOn = (wJ > 0.5 || wP * (1 - wDone) > 0.5) && ww < 0.3;
-  const kk = wJ > 0.5 ? 0.25 + 0.3 * Math.sin(tt * 6 + i) : sk;
+  const kk = wJ > 0.5 ? 0.3 + 0.35 * Math.sin(tt * 3.6 + i) : sk;
   const roll = rollOn ? {x: x + ROLL_DX + 8, y: FENCE_H - 22 - kk * (FENCE_H - 44)} : null;
   return {x, P, sy, roll};
 };
@@ -332,7 +338,7 @@ const Panel: React.FC<{solo: boolean; t: number; x: number; delay: number}> = ({
   const helpers = helpersIn ? [0, 1, 2].map((i) => withFollow((tt) => helperFig(tt, i), t)) : [];
 
   const sheenX = ((t * 240 + (solo ? 0 : 520)) % 2400) - 600;
-  const focus = interpolate(t, [3.4, 3.95, 5.9, 6.45], [0, 1, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const focus = interpolate(t, [TM(3.4), TM(3.95), TM(5.9), TM(6.45)], [0, 1, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   const dim = solo ? focus : 0;
   const ent = easeOut((t - delay) / 1.1);
   const flick = 0.5 + 0.5 * Math.sin(t * 9.5) * Math.sin(t * 3.1 + 1);
@@ -463,17 +469,17 @@ export const BrooksLaw25D: React.FC = () => {
   useFonts();
   const frame = useCurrentFrame();
   const t = frame / FPS;
-  const finalIn = easeIO(clamp((t - 12.6) / 1.0, 0, 1));
+  const finalIn = easeIO(clamp((t - 12.6 - FS) / 1.0, 0, 1));
   const fadeOut = interpolate(t, [DURATION - 1.3, DURATION], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   const intro = easeOut(t / 1.2);
   const cam = interpolate(t, [0, DURATION], [1.0, 1.055]);
-  const camX = interpolate(t, [0, 12.6], [-14, 14], {extrapolateRight: 'clamp'});
+  const camX = interpolate(t, [0, 12.6 + FS], [-14, 14], {extrapolateRight: 'clamp'});
   const stageOpacity = interpolate(finalIn, [0, 1], [1, 0.18]);
   const stageScale = interpolate(finalIn, [0, 1], [1, 0.93]);
   return (
     <AbsoluteFill style={{background: '#0a0406', opacity: fadeOut, overflow: 'hidden'}}>
       <style>{fontCss}</style>
-      <Audio src={staticFile('audio.wav')} />
+      <Audio src={staticFile('audio-slow.wav')} />
       <Background t={t} />
       <AbsoluteFill style={{transform: `translateX(${camX * 0.4}px)`}}><Particles t={t} /></AbsoluteFill>
       <AbsoluteFill style={{perspective: 2400}}>
@@ -552,18 +558,18 @@ export const BrooksLaw25D: React.FC = () => {
         </AbsoluteFill>
       </AbsoluteFill>
       <Bokeh t={t} />
-      <Cap from={0.9} to={3.4} t={t} lines={[[{t: 'Same fence.'}, {t: 'Both behind schedule.', r: true}]]} />
-      <Cap from={3.4} to={6.4} t={t} lines={[[{t: 'One gets 3 extra painters…'}], [{t: 'so he'}, {t: 'stops to train them.', r: true}]]} />
-      <Cap from={6.4} to={9.2} t={t} lines={[[{t: 'Then they get in'}, {t: "each other's way.", r: true}]]} />
-      <Cap from={9.2} to={12.8} t={t} lines={[[{t: 'The painter working alone'}, {t: 'finishes first.', r: true}]]} />
-      {t > 12.5 && (
+      <Cap from={0.9} to={TM(3.4)} t={t} lines={[[{t: 'Same fence.'}, {t: 'Both behind schedule.', r: true}]]} />
+      <Cap from={TM(3.4)} to={TM(6.4)} t={t} lines={[[{t: 'One gets 3 extra painters…'}], [{t: 'so he'}, {t: 'stops to train them.', r: true}]]} />
+      <Cap from={TM(6.4)} to={TM(9.2)} t={t} lines={[[{t: 'Then they get in'}, {t: "each other's way.", r: true}]]} />
+      <Cap from={TM(9.2)} to={12.8 + FS} t={t} lines={[[{t: 'The painter working alone'}, {t: 'finishes first.', r: true}]]} />
+      {t > 12.5 + FS && (
         <AbsoluteFill style={{justifyContent: 'center', alignItems: 'center', textAlign: 'center'}}>
           <div>
-            <Words text="Adding people to a late project" start={12.9} t={t} size={92} />
+            <Words text="Adding people to a late project" start={12.9 + FS} t={t} size={92} />
             <div style={{height: 6}} />
-            <Words text="makes it later." start={14.0} t={t} size={124} color={RED} glow weight={600} gap={0.16} />
-            <div style={{margin: '46px auto 0', width: 200 * easeOut((t - 15) / 1.0), height: 2, background: `linear-gradient(90deg, transparent, ${RED}, transparent)`}} />
-            <div style={{marginTop: 26, fontFamily: sans, fontWeight: 300, fontSize: 24, letterSpacing: 6, color: 'rgba(255,255,255,0.65)', opacity: easeOut((t - 16) / 0.9), transform: `translateY(${(1 - easeOut((t - 16) / 0.9)) * 12}px)`, textTransform: 'uppercase'}}>
+            <Words text="makes it later." start={14.0 + FS} t={t} size={124} color={RED} glow weight={600} gap={0.16} />
+            <div style={{margin: '46px auto 0', width: 200 * easeOut((t - 15 - FS) / 1.0), height: 2, background: `linear-gradient(90deg, transparent, ${RED}, transparent)`}} />
+            <div style={{marginTop: 26, fontFamily: sans, fontWeight: 300, fontSize: 24, letterSpacing: 6, color: 'rgba(255,255,255,0.65)', opacity: easeOut((t - 16 - FS) / 0.9), transform: `translateY(${(1 - easeOut((t - 16 - FS) / 0.9)) * 12}px)`, textTransform: 'uppercase'}}>
               Fred Brooks · The Mythical Man-Month (1975)
             </div>
           </div>
