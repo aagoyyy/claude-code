@@ -3,7 +3,7 @@
 import React from 'react';
 
 export const D2R = Math.PI / 180;
-type V = [number, number, number]; // [f, l, u]  f=forward, l=character's right, u=up
+export type V = [number, number, number]; // [f, l, u]  f=forward, l=character's right, u=up
 
 export type Limb = {s: number; ab: number; s2: number; ab2: number; fp?: number}; // upper swing/abduct, lower swing/abduct (absolute), foot pitch
 export type P3 = {
@@ -13,8 +13,8 @@ export type P3 = {
   brush?: boolean; brushAng?: number;
 };
 
-const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const mul = (a: V, k: number): V => [a[0] * k, a[1] * k, a[2] * k];
+export const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const mul = (a: V, k: number): V => [a[0] * k, a[1] * k, a[2] * k];
 const rotFU = (v: V, a: number): V => { // tip forward around lateral axis
   const c = Math.cos(a * D2R), s = Math.sin(a * D2R);
   return [v[0] * c + v[2] * s, v[1], v[2] * c - v[0] * s];
@@ -27,17 +27,17 @@ const rotLU = (v: V, a: number): V => { // roll around forward axis
   const c = Math.cos(a * D2R), s = Math.sin(a * D2R);
   return [v[0], v[1] * c - v[2] * s, v[2] * c + v[1] * s];
 };
-const dirOf = (s: number, ab: number, side: number): V => [
+export const dirOf = (s: number, ab: number, side: number): V => [
   Math.sin(s * D2R) * Math.cos(ab * D2R), side * Math.sin(ab * D2R), -Math.cos(s * D2R) * Math.cos(ab * D2R),
 ];
 
 // dimensions (model units)
 const THIGH = 44, SHIN = 42, ANK = 11, HIPW = 13;
-const TORSO = 60, SHW = 23, UARM = 31, FARM = 29, HEAD_R = 24, NECK = 7;
+export const TORSO = 60, SHW = 23, UARM = 31, FARM = 29, HEAD_R = 24, NECK = 7;
 
 export const PITCH = 11;
-type Proj = {x: number; y: number; d: number};
-const project = (p: V, yaw: number): Proj => {
+export type Proj = {x: number; y: number; d: number};
+export const project = (p: V, yaw: number): Proj => {
   const c = Math.cos(yaw * D2R), s = Math.sin(yaw * D2R);
   const X = -p[1] * c + p[0] * s;
   const d0 = p[0] * c + p[1] * s;
@@ -47,7 +47,7 @@ const project = (p: V, yaw: number): Proj => {
 };
 
 // ----- shapes -----
-const taper = (a: Proj, b: Proj, r0: number, r1: number) => {
+export const taper = (a: Proj, b: Proj, r0: number, r1: number) => {
   const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 0.001;
   const nx = -dy / L, ny = dx / L, ux = dx / L, uy = dy / L;
   const k = Math.max(-0.95, Math.min(0.95, (r0 - r1) / L));
@@ -57,7 +57,7 @@ const taper = (a: Proj, b: Proj, r0: number, r1: number) => {
   return `M${p(a, r0, 1)} L${p(b, r1, 1)} L${p(b, r1, -1)} L${p(a, r0, -1)} Z ` + circ(a, r0) + ' ' + circ(b, r1);
 };
 // one smooth variable-width tube through joints (no seams / bumps at knees and elbows)
-const tube = (pts: Proj[], radii: number[]) => {
+export const tube = (pts: Proj[], radii: number[]) => {
   const P: {x: number; y: number; r: number}[] = [];
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i], b = pts[i + 1];
@@ -89,7 +89,7 @@ const tube = (pts: Proj[], radii: number[]) => {
   const e = Q[n - 1], s0 = Q[0];
   return `M${Lf.join(' L')} A${e.r},${e.r} 0 0 0 ${Rt[n - 1]} L${Rt.slice().reverse().join(' L')} A${s0.r},${s0.r} 0 0 0 ${Lf[0]} Z`;
 };
-const closedSpline = (pts: {x: number; y: number}[]) => {
+export const closedSpline = (pts: {x: number; y: number}[]) => {
   const n = pts.length;
   let d = `M${pts[0].x},${pts[0].y}`;
   for (let i = 0; i < n; i++) {
@@ -135,7 +135,7 @@ export const solve = (P: P3) => {
   return {pel, chestTop, neck, head, armR: arm(1, P.armR), armL: arm(-1, P.armL), legR, legL, minU, hRot, cRot, pRot};
 };
 
-const lerpHex = (a: string, b: string, k: number) => {
+export const lerpHex = (a: string, b: string, k: number) => {
   const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
   const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
   return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join('');

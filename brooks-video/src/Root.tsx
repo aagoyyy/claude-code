@@ -18,6 +18,8 @@ export const Root = () => (
   <Composition id="BrooksLaw3D" component={BrooksLaw3D} durationInFrames={Math.round(DURATION * FPS)} fps={FPS} width={1920} height={1080} />
   <Composition id="BrooksLawMG" component={BrooksLawMG} durationInFrames={Math.round(DURATION * FPS)} fps={FPS} width={1920} height={1080} />
   <Composition id="BrooksLaw25D" component={BrooksLaw25D} durationInFrames={Math.round(DUR25 * FPS)} fps={FPS} width={1920} height={1080} />
+  <Composition id="CharacterSheetPro" component={CharacterSheet} defaultProps={{look: 'pro' as const}} durationInFrames={180} fps={FPS} width={1920} height={1080} />
+  <Composition id="TurntablePro" component={Turntable} defaultProps={{look: 'pro' as const}} durationInFrames={180} fps={FPS} width={1920} height={1080} />
   <Composition id="CharacterSheet" component={CharacterSheet} durationInFrames={180} fps={FPS} width={1920} height={1080} />
   <Composition id="Turntable" component={Turntable} durationInFrames={180} fps={FPS} width={1920} height={1080} />
   </>

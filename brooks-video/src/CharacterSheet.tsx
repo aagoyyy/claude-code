@@ -1,7 +1,8 @@
 import React from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {fontCss, useFonts, sans, mono, GRAIN} from './BrooksLaw';
-import {Puppet, base, walk, joints, P3, Limb} from './Puppet25D';
+import {Puppet as PuppetPainter, base, walk, joints, P3, Limb} from './Puppet25D';
+import {PuppetPro} from './PuppetPro';
 
 const RED = '#ff1f3d';
 const L = (s: number, ab: number, s2: number, ab2: number, fp = 0): Limb => ({s, ab, s2, ab2, fp});
@@ -74,8 +75,9 @@ const Lbl: React.FC<{x: number; y: number; t: string; sub: string}> = ({x, y, t,
   </div>
 );
 
-export const CharacterSheet: React.FC = () => {
+export const CharacterSheet: React.FC<{look?: 'painter' | 'pro'}> = ({look = 'painter'}) => {
   useFonts();
+  const Puppet = look === 'pro' ? PuppetPro : PuppetPainter;
   const frame = useCurrentFrame();
   const t = frame / 30;
   const u = (t / 2) * TAU; // one loop every 2 s
@@ -120,8 +122,8 @@ export const CharacterSheet: React.FC = () => {
     <AbsoluteFill>
       <style>{fontCss}</style>
       <AbsoluteFill style={{background: 'radial-gradient(ellipse 90% 80% at 50% 35%, #2c0710 0%, #1a0409 55%, #0c0205 100%)'}} />
-      <div style={{position: 'absolute', left: 72, top: 18, fontFamily: sans, fontWeight: 600, fontSize: 52, color: '#fff', transform: 'skewX(-9deg)', letterSpacing: -0.5}}>
-        The Painter — <span style={{color: RED}}>2D Character System</span>
+      <div style={{position: 'absolute', left: 72, top: 18, fontFamily: sans, fontWeight: 600, fontSize: look === 'pro' ? 44 : 52, color: '#fff', transform: 'skewX(-9deg)', letterSpacing: -0.5}}>
+        {look === 'pro' ? 'The Professional' : 'The Painter'} — <span style={{color: RED}}>2D Character System</span>
       </div>
       <div style={{position: 'absolute', right: 52, top: 36, fontFamily: sans, fontWeight: 300, fontSize: 17, letterSpacing: 3, color: '#cdb9bd'}}>
         VECTOR 2D &nbsp;&nbsp;|&nbsp;&nbsp; SKELETAL RIG &nbsp;&nbsp;|&nbsp;&nbsp; MULTI-ANGLE &nbsp;&nbsp;|&nbsp;&nbsp; <span style={{color: '#fff', fontWeight: 600}}>ANIMATION READY</span>
@@ -220,8 +222,9 @@ export const CharacterSheet: React.FC = () => {
 };
 
 // turntable preview: walks in place while the camera orbits 360°
-export const Turntable: React.FC = () => {
+export const Turntable: React.FC<{look?: 'painter' | 'pro'}> = ({look = 'painter'}) => {
   useFonts();
+  const Puppet = look === 'pro' ? PuppetPro : PuppetPainter;
   const frame = useCurrentFrame();
   const t = frame / 30;
   const yaw = (t / 6) * 360;
