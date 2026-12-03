@@ -2,13 +2,15 @@ import React from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {fontCss, useFonts, sans, mono, GRAIN} from './BrooksLaw';
 import {Panel, Lbl} from './CharacterSheet';
-import {ProFigure, ProPose, ProView, proPlace, proIdle, proWalk, proRun, proPaint, proTeach, proConfused, proProud, proT, viewOf} from './ProRig';
+import {ProVecFigure} from './ProVec';
+import {ProFigure as ProFigureCut, ProPose, ProView, proPlace, proIdle, proWalk, proRun, proPaint, proTeach, proConfused, proProud, proT, viewOf} from './ProRig';
 
 const RED = '#ff1f3d';
 const TAU = Math.PI * 2;
 
-export const ProCharacterSheet: React.FC = () => {
+export const ProCharacterSheet: React.FC<{vec?: boolean}> = ({vec = false}) => {
   useFonts();
+  const ProFigure = vec ? ProVecFigure : ProFigureCut;
   const frame = useCurrentFrame();
   const t = frame / 30;
   const u = (t / 2) * TAU; // one loop every 2 s
@@ -63,7 +65,7 @@ export const ProCharacterSheet: React.FC = () => {
         The Professional — <span style={{color: RED}}>2D Character System</span>
       </div>
       <div style={{position: 'absolute', right: 52, top: 36, fontFamily: sans, fontWeight: 300, fontSize: 17, letterSpacing: 3, color: '#cdb9bd'}}>
-        CUT-OUT 2D &nbsp;&nbsp;|&nbsp;&nbsp; SKELETAL RIG &nbsp;&nbsp;|&nbsp;&nbsp; MULTI-ANGLE &nbsp;&nbsp;|&nbsp;&nbsp; <span style={{color: '#fff', fontWeight: 600}}>ANIMATION READY</span>
+        {vec ? 'VECTOR 2D' : 'CUT-OUT 2D'} &nbsp;&nbsp;|&nbsp;&nbsp; SKELETAL RIG &nbsp;&nbsp;|&nbsp;&nbsp; MULTI-ANGLE &nbsp;&nbsp;|&nbsp;&nbsp; <span style={{color: '#fff', fontWeight: 600}}>ANIMATION READY</span>
       </div>
 
       <Panel x={28} y={92} w={1066} h={455} title="Character Turnaround (Multi-Angle)" />
@@ -143,7 +145,7 @@ export const ProCharacterSheet: React.FC = () => {
         })()}
       </svg>
 
-      {['Cut From Your Sheet', 'Bone Rig (2D)', '5 Angles', 'Multiple Animation', 'Remotion Ready'].map((s, i) => (
+      {[vec ? 'Vector Redraw' : 'Cut From Your Sheet', 'Bone Rig (2D)', '5 Angles', 'Multiple Animation', 'Remotion Ready'].map((s, i) => (
         <div key={i} style={{position: 'absolute', left: 1580, top: 168 + i * 62, display: 'flex', alignItems: 'center', gap: 18, fontFamily: sans, fontWeight: 300, fontSize: 23, color: '#fff'}}>
           <div style={{width: 30, height: 30, borderRadius: 15, background: 'linear-gradient(180deg,#e0142f,#9c0b20)', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
             <svg width={16} height={16} viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -161,8 +163,9 @@ export const ProCharacterSheet: React.FC = () => {
 };
 
 // turntable: walks in place while turning 360°, view swaps hidden by a quick squash
-export const ProTurntable: React.FC = () => {
+export const ProTurntable: React.FC<{vec?: boolean}> = ({vec = false}) => {
   useFonts();
+  const ProFigure = vec ? ProVecFigure : ProFigureCut;
   const frame = useCurrentFrame();
   const t = frame / 30;
   const yaw = (t / 6) * 360;
@@ -185,6 +188,28 @@ export const ProTurntable: React.FC = () => {
         TURNTABLE · {String(Math.round(yaw % 360)).padStart(3, '0')}°
       </div>
       <AbsoluteFill style={{backgroundImage: GRAIN, opacity: 0.06, mixBlendMode: 'overlay'}} />
+    </AbsoluteFill>
+  );
+};
+
+// big turnaround preview of the vector redraw
+export const ProVecPreview: React.FC = () => {
+  useFonts();
+  const views: [string, ProView][] = [['Front', 'front'], ['3/4 Front', 'q_front'], ['Side', 'side'], ['3/4 Back', 'q_back'], ['Back', 'back']];
+  return (
+    <AbsoluteFill>
+      <style>{fontCss}</style>
+      <AbsoluteFill style={{background: 'radial-gradient(ellipse 90% 80% at 50% 35%, #2c0710 0%, #1a0409 55%, #0c0205 100%)'}} />
+      <svg width={1920} height={1080} style={{position: 'absolute'}}>
+        <defs><radialGradient id="shadow"><stop offset="0" stopColor="#000" stopOpacity="0.45" /><stop offset="1" stopColor="#000" stopOpacity="0" /></radialGradient></defs>
+        {views.map(([, v], i) => (
+          <g key={i}>
+            <ellipse cx={230 + i * 365} cy={960} rx={110} ry={16} fill="url(#shadow)" />
+            <ProVecFigure view={v} P={{}} x={230 + i * 365} y={960} scale={2.35} />
+          </g>
+        ))}
+      </svg>
+      {views.map(([n], i) => <Lbl key={i} x={230 + i * 365} y={985} t={n} sub="" />)}
     </AbsoluteFill>
   );
 };

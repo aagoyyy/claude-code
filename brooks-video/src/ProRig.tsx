@@ -205,6 +205,6 @@ export const proConfused = (u: number): ProPose => {
 };
 export const proProud = (u: number): ProPose => {
   const b = Math.sin(u * 2);
-  return {torso: 0, head: 1.2 * b, uA: 30, fA: -88, uB: -30, fB: 88, dy: -1.5 * (0.5 + 0.5 * b)};
+  return {torso: 0, head: 1.2 * b, uA: 34, fA: -66, uB: -34, fB: 66, dy: -1.5 * (0.5 + 0.5 * b)};
 };
 export const proT: ProPose = {uA: 78, fA: 6, uB: -77, fB: -11, tA: 3, tB: -3};
