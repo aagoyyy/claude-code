@@ -74,6 +74,8 @@ const Pc = (k: number, solo: boolean) => Math.min(PICKETS, Math.round(solo ? sol
 const spotX = (n: number) => Math.min(n, PICKETS - 1) * SP - 6;
 const xT = (k: number, solo: boolean) => spotX(Pc(k, solo)) + (Pc(k + 1, solo) - Pc(k, solo) > 1 ? 39 : 0);
 const doneHOf = (solo: boolean) => (solo ? 8 : 11);
+// the last picket is finished while the last picket is finishing (60% of the final painting hour): everybody stops painting then (not 0.3 h later, when the fence is already full)
+const doneAt = (solo: boolean) => T0 + HOUR * (doneHOf(solo) - 1 + 0.6);
 const fillOf = (i: number, tt: number, solo: boolean) => {
   const h = hourAt(tt);
   const k = Math.min(Math.floor(h), 11);
@@ -173,7 +175,7 @@ const mainFig = (tt: number, solo: boolean): Fig => {
     P = {...P, yaw: lerp(176, 90, clamp(w * 1.5, 0, 1))};
     paintW = 1 - clamp(w * 2, 0, 1);
   }
-  const wDone = smooth(tt, T0 + HOUR * dH, T0 + HOUR * dH + 0.6);
+  const wDone = smooth(tt, doneAt(solo), doneAt(solo) + 0.6);
   if (!solo) {
     const wT = smooth(h, 2.9, 3.4) * (1 - smooth(h, 5.6, 6.0));
     const wJ = smooth(h, 6.0, 6.4) * (1 - smooth(h, 8.8, 9.3));
@@ -211,7 +213,7 @@ const helperFig = (tt: number, i: number): Fig => {
   const ww = clamp(Math.abs(vx) / 40, 0, 1);
   const wJ = smooth(h, 6.0, 6.4) * (1 - smooth(h, 8.8, 9.3));
   const wP = smooth(h, 9.6, 10.1);
-  const wDone = smooth(tt, T0 + HOUR * 11, T0 + HOUR * 11 + 0.6);
+  const wDone = smooth(tt, doneAt(false), doneAt(false) + 0.6);
   let P = listenP(tt, i);
   if (i === 1) { const w = smooth(h, 4.2, 4.5) * (1 - smooth(h, 5.2, 5.5)); P = lerpP(P, {...P, armR: Lb(160, 14, 172, 8)}, easeBack(w, 1.5)); }
   if (i === 2) { const w = smooth(h, 3.6, 3.9) * (1 - smooth(h, 4.8, 5.1)); P = lerpP(P, {...P, armL: Lb(150, 55, 197, -55), hRoll: -12}, easeBack(w, 1.4)); }
