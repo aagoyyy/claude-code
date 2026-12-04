@@ -2,7 +2,8 @@ import React from 'react';
 import {AbsoluteFill, Audio, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {base, walk, joints, P3, Limb} from './Puppet25D';
 import {ProVecFigure} from './ProVec';
-import {viewBlend, proFK, proPlace, ProPose, ProView} from './ProRig';
+import {viewBlend, proFK, proPlace, proWalk, proIdle, ProPose, ProView} from './ProRig';
+import {WALK, blendPose, easeInOut as proEase} from './ProMotion';
 import {
   Background, Bokeh, Cap, FENCE_H, FPS, GRAIN, Particles, Picket, PICKETS, RED, SP, T0, Words,
   clamp, easeIO, easeOut, fontCss, helpP, mono, sans, serifI, smooth, soloP, useFonts, PW
@@ -106,7 +107,7 @@ const bumpSq = (tt: number, id: number) => {
 };
 
 // ======================================================================= figure state (2.5D puppet, pure in tt)
-type Fig = {x: number; P: P3; sy: number; roll: {x: number; y: number} | null};
+type Fig = {x: number; P: P3; sy: number; roll: {x: number; y: number} | null; ww: number; phi: number};
 const BASE_Y = FENCE_H + 36;      // feet line: in front of the fence
 const PS = 1.0;                   // puppet scale
 const ROLL_DX = 40;               // roller sits to the painter's right (screen) when seen from behind
@@ -185,7 +186,8 @@ const mainFig = (tt: number, solo: boolean): Fig => {
   const sy = 1 - (solo ? 0 : 0.08 * bumpSq(tt, 0));
   const pcx = lerp(paintCenter(k, solo), k + 1 < dH ? paintCenter(k + 1, solo) : paintCenter(k, solo), easeInOut(s)) + (solo ? 0 : kickX(tt, 0));
   const roll = paintW > 0.5 ? {x: pcx, y: FENCE_H - 22 - sk * (FENCE_H - 44)} : null;
-  return {x, P, sy, roll};
+  const wWalk = moving && s > 0 ? clamp(Math.sin(Math.PI * s) * 1.6, 0, 1) : 0;
+  return {x, P, sy, roll, ww: wWalk, phi: gaitPhase(x), };
 };
 
 const helperLayout = (tt: number, i: number) => {
@@ -232,7 +234,7 @@ const helperFig = (tt: number, i: number): Fig => {
   const rollOn = (wJ > 0.5 || wP * (1 - wDone) > 0.5) && ww < 0.3;
   const kk = wJ > 0.5 ? 0.3 + 0.35 * Math.sin(tt * 3.6 + i) : sk;
   const roll = rollOn ? {x: x + ROLL_DX + 8, y: FENCE_H - 22 - kk * (FENCE_H - 44)} : null;
-  return {x, P, sy, roll};
+  return {x, P, sy, roll, ww: clamp(ww * 1.2, 0, 1), phi: gaitPhase(x)};
 };
 
 // follow-through on position + turning (overshoot when they stop)
@@ -254,6 +256,7 @@ const withFollow = (fn: (tt: number) => Fig, t: number): Fig => {
 // The puppet's skeleton is projected to the screen; every limb's screen angle becomes the 2D rig angle of the per-view artwork,
 // and the view (front / 3/4 / side / 3/4 back / back) is chosen by the pose's yaw with the existing crossfade.
 const PRO_SC = 0.6;
+const gaitPhase = (x: number) => (x / ((2 * WALK.stride * PRO_SC) / WALK.duty)) * 2 * Math.PI; // one gait cycle per ground distance covered
 const angDown = (dx: number, dy: number) => (Math.atan2(-dx, dy) * 180) / Math.PI; // 0 = hanging down, + = clockwise on screen
 const proPoseFor = (P: P3, view: ProView, flip: boolean, holdRoller: boolean): ProPose => {
   const J = joints(P) as Record<string, {x: number; y: number; d: number}>;
@@ -282,18 +285,75 @@ const proPoseFor = (P: P3, view: ProView, flip: boolean, holdRoller: boolean): P
   return o;
 };
 
-const Actor: React.FC<{fig: Fig; id: string; dark?: boolean}> = ({fig, id, dark}) => {
+const HANDLE = {dx: 14, dy: -34}; // where the hand grips the roller handle, relative to the roller (screen px)
+const wrapDeg = (a: number) => ((a + 540) % 360) - 180;
+
+// two-bone IK in screen space: shoulder S -> elbow -> hand tip T. Returns absolute screen directions of both bones (deg, cw+).
+const ik2 = (S: [number, number], T: [number, number], l1: number, l2: number) => {
+  let dx = T[0] - S[0], dy = T[1] - S[1];
+  const d = Math.max(Math.abs(l1 - l2) + 1e-3, Math.min(Math.hypot(dx, dy), (l1 + l2) * 0.985));
+  const base = Math.atan2(dy, dx), cosA = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), A = Math.acos(Math.max(-1, Math.min(1, cosA)));
+  const cand = [base + A, base - A].map((a1) => {
+    const E: [number, number] = [S[0] + l1 * Math.cos(a1), S[1] + l1 * Math.sin(a1)];
+    return {a1, E, a2: Math.atan2(T[1] - E[1], T[0] - E[0])};
+  });
+  const pick = cand[0].E[1] + 0.4 * cand[0].E[0] >= cand[1].E[1] + 0.4 * cand[1].E[0] ? cand[0] : cand[1]; // elbow drops / points outward
+  return {d1: (pick.a1 * 180) / Math.PI, d2: (pick.a2 * 180) / Math.PI};
+};
+
+const buildPose = (fig: Fig, view: ProView, flip: boolean, proj: number): ProPose => {
+  const base = proPoseFor(fig.P, view, flip, !!fig.roll) as any;
+  let o: any = base;
+  // walking: the authored gait (foot roll, pelvis bounce, arm swing) replaces the projected puppet limbs
+  if (fig.ww > 0.02) {
+    const dirS = fig.P.yaw < 0 ? -1 : 1;
+    const g: any = proWalk(fig.phi * dirS, 1, view, proj);
+    o = blendPose({...base, hand: undefined}, {...g, head: base.head * 0.5}, proEase(clamp(fig.ww, 0, 1)));
+  }
+  // painting from behind: the hand holds the roller handle (IK), the body leans / the free arm counter-swings
+  if (fig.roll && view === 'back' && fig.ww < 0.3) {
+    const kk = clamp((FENCE_H - 22 - fig.roll.y) / (FENCE_H - 44), 0, 1.05);
+    o = {...o, torso: 7 * (0.5 - kk), head: -3 + 7 * kk, dx: 3.2 * (kk - 0.5), dy: -5 * kk, uA: 6 + 10 * (kk - 0.5), fA: -4, handB: 'fist', hrB: 0};
+    const pl0 = proPlace(view, o, fig.x, BASE_Y, PRO_SC, flip);
+    const f0 = proFK(view, {...o, uB: 0, fB: 0});
+    const tp = (q: Pt) => { const m = pl0.map(q); return [m.x, m.y] as [number, number]; };
+    const S = tp(f0.shB), E0 = tp(f0.elB), H0 = tp(f0.haB);
+    const l1 = Math.hypot(E0[0] - S[0], E0[1] - S[1]), l2 = Math.hypot(H0[0] - E0[0], H0[1] - E0[1]);
+    const T: [number, number] = [fig.roll.x + HANDLE.dx, fig.roll.y + 16 + HANDLE.dy];
+    const {d1, d2} = ik2(S, T, l1, l2);
+    const th1 = (Math.atan2(E0[1] - S[1], E0[0] - S[0]) * 180) / Math.PI, th2 = (Math.atan2(H0[1] - E0[1], H0[0] - E0[0]) * 180) / Math.PI;
+    o.uB = wrapDeg(d1 - th1); o.fB = wrapDeg(d2 - d1 - (th2 - th1)); o.__ik = 1;
+  }
+  return o;
+};
+
+// temporal smoothing = follow-through: every joint is a causal exponential average of its own recent past (a pure function of the frame),
+// the distal joints (forearm, hand) lag more than the proximal ones, so limbs whip and settle instead of snapping.
+const TAU: Record<string, number> = {torso: 0.07, head: 0.1, dx: 0.06, dy: 0.05, uA: 0.05, uB: 0.05, fA: 0.09, fB: 0.09, tA: 0.045, tB: 0.045, sA: 0.05, sB: 0.05, ftA: 0.05, ftB: 0.05, hrA: 0.1, hrB: 0.1};
+const SMOOTH_N = 12, SMOOTH_DT = 1 / 60;
+const smoothPose = (samples: any[]): ProPose => {
+  const cur = samples[0], out: any = {...cur};
+  for (const k of Object.keys(TAU)) {
+    if (cur.__ik && (k === 'uB' || k === 'fB')) continue; // the gripping arm must stay glued to the roller
+    let w = 0, a = 0;
+    samples.forEach((p, i) => { const ww = Math.exp(-(i * SMOOTH_DT) / TAU[k]); w += ww; a += ww * (p[k] ?? 0); });
+    out[k] = a / w;
+  }
+  return out;
+};
+
+const Actor: React.FC<{fig: Fig; figFn: (tt: number) => Fig; t: number; id: string; dark?: boolean}> = ({fig, figFn, t}) => {
   const vb = viewBlend(fig.P.yaw);
   const sx = 1 / Math.max(0.85, fig.sy);
   const r = fig.roll;
   const views: {v: ProView; flip: boolean; op: number}[] = [{v: vb.a, flip: vb.flipA, op: 1 - clamp(2 * vb.w - 1, 0, 1)}];
   if (vb.b) views.push({v: vb.b, flip: vb.flipB, op: clamp(2 * vb.w, 0, 1)});
-  const poses = views.map((q) => proPoseFor(fig.P, q.v, q.flip, !!r));
-  // the roller follows the raised hand of the dominant view
-  const q0 = views[0], P0 = poses[0];
-  const pl = proPlace(q0.v, P0, fig.x, BASE_Y, PRO_SC, q0.flip);
-  const hA = pl.map(pl.fk.haA as [number, number]), hB = pl.map(pl.fk.haB as [number, number]);
-  const hand = hA.y < hB.y ? hA : hB;
+  const past = Array.from({length: SMOOTH_N}).map((_, i) => (i === 0 ? fig : figFn(t - i * SMOOTH_DT)));
+  const poses = views.map((q) => smoothPose(past.map((f, i) => buildPose(i === 0 ? fig : {...f, P: {...f.P, yaw: fig.P.yaw}}, q.v, q.flip, vb.proj))));
+  const q0 = views[0];
+  const pl = proPlace(q0.v, poses[0], fig.x, BASE_Y, PRO_SC, q0.flip);
+  const hA = pl.map(pl.fk.haA), hB = pl.map(pl.fk.haB);
+  const hand = (poses[0] as any).__ik ? hB : hA.y < hB.y ? hA : hB;
   const squash = 1 - 0.05 * Math.sin(Math.PI * vb.w);
   return (
     <g>
@@ -420,8 +480,8 @@ const Panel: React.FC<{solo: boolean; t: number; x: number; delay: number}> = ({
   const actors = (fx: boolean) => (
     <>
       {fx && <g>{dusts}{trail}{drops}{speedLines}</g>}
-      {helpers.map((hf, i) => <Actor key={i} fig={hf} id={`${cid}-h${i}${fx ? 'a' : 'r'}`} dark={!solo} />)}
-      <Actor fig={main} id={`${cid}-m${fx ? 'a' : 'r'}`} dark={!solo} />
+      {helpers.map((hf, i) => <Actor key={i} fig={hf} figFn={(tt) => helperFig(tt, i)} t={t} id={`${cid}-h${i}${fx ? 'a' : 'r'}`} dark={!solo} />)}
+      <Actor fig={main} figFn={(tt) => mainFig(tt, solo)} t={t} id={`${cid}-m${fx ? 'a' : 'r'}`} dark={!solo} />
       {fx && training && (() => {
         const bs = easeBack(clamp((t - (T0 + HOUR * 3.0)) / 0.5, 0, 1), 2.2) * (1 - smooth(h, 5.7, 6));
         return (

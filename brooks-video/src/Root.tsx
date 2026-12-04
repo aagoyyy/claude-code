@@ -5,6 +5,7 @@ import {BrooksLawMG} from './BrooksLawMG';
 import {BrooksLaw25D, DURATION as DUR25} from './BrooksLaw25D';
 import {CharacterSheet, Turntable} from './CharacterSheet';
 import {ProCharacterSheet, ProTurntable, ProVecPreview, ProGaitStrip} from './ProCharacterSheet';
+import {ArmTest} from './character/spike/ArmTest';
 import {BrooksLawPro} from './BrooksLawPro';
 import {SpikeBrooksTest} from './character/spike/SpikeBrooksTest';
 import {SpikeViews, SpikeTurntable, SpikeSweep, SpikeOverlay, SpikeSweepB, SpikeHeadZoom} from './character/spike/SpikeCompare';
@@ -30,6 +31,7 @@ export const Root = () => (
   <Composition id="ProWalkStrip" component={ProGaitStrip} defaultProps={{vec: true}} durationInFrames={1} fps={FPS} width={1920} height={1080} />
   <Composition id="ProRunStrip" component={ProGaitStrip} defaultProps={{vec: true, run: true}} durationInFrames={1} fps={FPS} width={1920} height={1080} />
   {/* Phase 0 spike: A (per-view art) vs B (3D skeleton -> flat vector) */}
+  <Composition id="ArmTest" component={ArmTest} durationInFrames={1} fps={FPS} width={1920} height={1080} />
   <Composition id="BrooksLawPro" component={BrooksLawPro} durationInFrames={Math.round(DUR25 * FPS)} fps={FPS} width={1920} height={1080} />
   <Composition id="SpikeBrooksTest" component={SpikeBrooksTest} durationInFrames={360} fps={FPS} width={1920} height={1080} />
   <Composition id="SpikeViews" component={SpikeViews} durationInFrames={1} fps={FPS} width={1920} height={1080} />
