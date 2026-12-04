@@ -28,6 +28,7 @@ export type Surf = {
   centre: (s: number) => V3;                              // axis point at s (outward-normal test)
   base: (s: number, t: number) => string;                 // region key (boundaries are subdivided: smooth edges)
   shade?: (key: string, n: V3, s: number, t: number) => string; // smooth camera-space normal -> final key (2-tone cel shade)
+  sub?: number;                                           // boundary sub-division override (smoother region edges)
   sort?: boolean;                                         // self-overlapping surface: paint in depth bands
 };
 
@@ -112,10 +113,11 @@ export const meshSurf = (S: Surf, yaw: number): Mesh => {
       if (k0 === k1 && k1 === k2 && k2 === k3 && k3 === kc) { emit(kc, z, P00, P10, P01, P11); continue; }
       // region boundary inside this cell: subdivide and key every sub-cell from the bilinearly interpolated normal
       const G: V3[][] = [];
-      for (let a = 0; a <= SUB; a++) { G[a] = []; for (let b = 0; b <= SUB; b++) G[a][b] = S.pt(sA + (a / SUB) * ds, tA + (b / SUB) * dt); }
+      const SB = S.sub ?? SUB;
+      for (let a = 0; a <= SB; a++) { G[a] = []; for (let b = 0; b <= SB; b++) G[a][b] = S.pt(sA + (a / SB) * ds, tA + (b / SB) * dt); }
       const nAt = (u: number, v: number): V3 => norm3([0, 1, 2].map((c) => (1 - u) * (1 - v) * nc[0][c] + u * (1 - v) * nc[1][c] + (1 - u) * v * nc[2][c] + u * v * nc[3][c]) as V3);
-      for (let a = 0; a < SUB; a++) for (let b = 0; b < SUB; b++) {
-        const uc = (a + 0.5) / SUB, vc = (b + 0.5) / SUB;
+      for (let a = 0; a < SB; a++) for (let b = 0; b < SB; b++) {
+        const uc = (a + 0.5) / SB, vc = (b + 0.5) / SB;
         emit(keyAt(sA + uc * ds, tA + vc * dt, nAt(uc, vc)), z, G[a][b], G[a + 1][b], G[a][b + 1], G[a + 1][b + 1]);
       }
     }

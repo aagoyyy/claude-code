@@ -19,7 +19,7 @@ export const BustA: React.FC<{yaw: number; x: number; yBottom: number; scale: nu
   );
   return (
     <g>
-      <clipPath id={id}><rect x={x - 320} y={yBottom - 700} width={640} height={700} /></clipPath>
+      <clipPath id={id}><rect x={x - 136 * scale} y={yBottom - 298 * scale} width={272 * scale} height={298 * scale} /></clipPath>
       <g clipPath={`url(#${id})`}>
         <g transform={`translate(${x} 0) scale(${sq} 1) translate(${-x} 0)`}>
           {fig(vb.a, vb.flipA, 1 - clamp(2 * vb.w - 1), 'a')}
@@ -131,6 +131,27 @@ export const SpikeSweepB: React.FC = () => {
     <AbsoluteFill style={{background: '#1a0409'}}>
       <svg width={960} height={540} style={{position: 'absolute'}}>
         <BustB yaw={f * 0.5} x={480} yBottom={500} scale={2.5} />
+      </svg>
+    </AbsoluteFill>
+  );
+};
+
+// refinement tool: head only, large. Row 1 = A, row 2 = B; columns = yaw list (default front, 3/4, side)
+export const SpikeHeadZoom: React.FC<{yaws?: number[]; bg?: string}> = ({yaws = [0, 45, 90], bg = '#1a0409'}) => {
+  const S = 6.3, TOP = 52, RH = 540, CW = 1920 / yaws.length;
+  const y215 = (r: number) => r * RH + (215 - TOP) * S;
+  return (
+    <AbsoluteFill style={{background: bg}}>
+      <svg width={1920} height={RH * 2} style={{position: 'absolute'}}>
+        {[0, 1].map((r) => (
+          <svg key={r} x={0} y={r * RH} width={1920} height={RH} viewBox={`0 ${r * RH} 1920 ${RH}`}>
+            {yaws.map((y, i) => (
+              <g key={i}>
+                {r === 0 ? <BustA yaw={y} x={CW * (i + 0.5)} yBottom={y215(r)} scale={S} id={`hz${i}`} /> : <BustB yaw={y} x={CW * (i + 0.5)} yBottom={y215(r)} scale={S} />}
+              </g>
+            ))}
+          </svg>
+        ))}
       </svg>
     </AbsoluteFill>
   );

@@ -11,7 +11,8 @@ const gauss = (d: number, sg: number) => Math.exp(-(d * d) / (sg * sg));
 // ---------------- head ----------------
 const H = {cu: -90.5, cf: 1, rl: 21.5, ru: 28, rf: 25};
 // hairline latitude vs |longitude| (0 = front): forehead, temple, sideburn, above the ear, behind the ear, nape
-const HLINE = [[0, 0.66], [0.35, 0.60], [0.7, 0.5], [1.0, 0.24], [1.15, -0.12], [1.35, 0.1], [1.57, 0.1], [1.8, -0.02], [2.1, -0.28], [2.5, -0.55], [Math.PI, -0.75]];
+// the scalp cap's own hairline sits ~0.1 rad ABOVE the visible one: the visible front/side hairline is formed by the (smooth) hair locks
+const HLINE = [[0, 0.8], [0.35, 0.78], [0.7, 0.66], [1.0, 0.42], [1.2, 0.2], [1.4, 0.26], [1.57, 0.26], [1.8, 0.08], [2.1, -0.2], [2.5, -0.5], [Math.PI, -0.7]];
 const hermite = (pts: number[][], x: number) => {
   const n = pts.length;
   if (x <= pts[0][0]) return pts[0][1];
@@ -26,14 +27,15 @@ const hermite = (pts: number[][], x: number) => {
 export const hairline = (l: number) => hermite(HLINE, Math.abs(l)) + 0.18 * Math.sin(l) * (1 - smooth(Math.abs(l) / 1.5)); // lower on the character's right
 // the scalp is only a thin cap; the volume and the ragged silhouette come from the hair clumps below
 const hairDelta = (mu: number, l: number) => 0.1 * smooth((mu - hairline(l)) / 0.25);
-const faceDelta = (mu: number, l: number) => 0.2 * gauss(l, 0.15) * gauss(mu + 0.27, 0.17) + 0.11 * gauss(l, 0.42) * gauss(mu + 1.0, 0.24);
+const faceDelta = (mu: number, l: number) => 0.2 * gauss(l, 0.15) * gauss(mu + 0.37, 0.17) + 0.07 * gauss(l, 0.38) * gauss(mu + 1.05, 0.22);
 
 const headPt = (mu: number, t: number, lift = 0): V3 => {
-  const l = wrap(t), d = 1 + hairDelta(mu, l) + faceDelta(mu, l) + lift / 24, cm = Math.cos(mu);
-  return [H.rl * d * Math.sin(l) * cm, H.cu + H.ru * d * Math.sin(mu), H.cf + H.rf * d * Math.cos(l) * cm];
+  const l = wrap(t), d = 1 + hairDelta(mu, l) + faceDelta(mu, l) + lift / 24, cm = mu < 0 ? Math.pow(Math.cos(mu), 0.72) : Math.cos(mu);
+  const low = smooth(-mu / 0.9), jaw = smooth(-mu / 0.8) * (1 - smooth((-mu - 0.85) / 0.7)) * smooth((Math.abs(l) - 0.9) / 1.3); // jaw tapers toward the chin and rises toward the ear (as in the reference)
+  return [H.rl * d * Math.sin(l) * cm * (1 - 0.07 * low), H.cu + H.ru * d * Math.sin(mu) * (1 - 0.2 * jaw), H.cf + H.rf * d * Math.cos(l) * cm];
 };
 export const HEAD: Surf = {
-  s0: -Math.PI / 2, s1: Math.PI / 2, ns: 56, nt: 128, sort: true, pt: headPt, ab: () => [H.rl, H.rf], centre: () => [0, H.cu, H.cf],
+  s0: -Math.PI / 2, s1: Math.PI / 2, ns: 56, nt: 128, sub: 6, sort: true, pt: headPt, ab: () => [H.rl, H.rf], centre: () => [0, H.cu, H.cf],
   base: (mu, t) => (mu > hairline(wrap(t)) ? 'hair' : 'skin'),
   
 };
@@ -66,35 +68,49 @@ const CLUMPS: Clump[] = (() => {
   const L: Clump[] = []; let k = 0;
   const j = () => hash(k++) - 0.5;
   const add = (mu: number, l: number, rot: number, len: number, wid: number, th: number, lift: number, taper = 0.4) => L.push({mu, l, rot, len, wid, th, lift, taper});
-  for (let i = 0; i < 3; i++) add(1.3, i * (TAU / 3) + 0.4, 1.2 + j() * 1.5, 12, 8.5, 7, 4);                                                           // crown
-  for (let i = 0; i < 7; i++) add(0.98 + j() * 0.1, wrap(i * (TAU / 7) + j() * 0.12), 0.9 + j() * 1.6, 13, 10, 8, 6 + j() * 1.5);                      // upper ring
-  for (let i = 0; i < 9; i++) { const l = wrap(i * (TAU / 9) + 0.1); if (Math.abs(l) < 0.8) continue; add(0.55 + j() * 0.08, l, Math.PI + j() * 0.8, 13, 10.5, 8.5, 7 + j() * 1.2); } // temples + back
-  for (let i = 0; i < 8; i++) { const l = wrap(i * (TAU / 8) + 0.3); if (Math.abs(l) < 1.4) continue; add(0.0 + j() * 0.15, l, Math.PI + j() * 0.6, 12, 9.5, 7.5, 6 + j()); }       // behind the ears
-  for (let i = 0; i < 4; i++) { const l = Math.PI + (i - 1.5) * 0.6; add(-0.45 + j() * 0.08, wrap(l), Math.PI + j() * 0.4, 10, 8.5, 6.5, 4); }          // nape
-  add(0.98, 0.15, Math.PI * 0.88, 16, 10, 8.5, 8.5); add(0.9, -0.5, Math.PI, 14, 8.5, 7.5, 7.5); add(0.95, 0.75, Math.PI * 0.8, 13, 8.5, 7.5, 7.5);          // quiff
-  add(0.5, -0.55, Math.PI, 11, 6.5, 5.5, 5, 0.5);                                                                                                       // fringe
+  for (let i = 0; i < 3; i++) add(1.3, i * (TAU / 3) + 0.4, 1.2 + j() * 1.5, 12, 8.5, 7, 2.6);                                                           // crown
+  for (let i = 0; i < 7; i++) add(0.98 + j() * 0.1, wrap(i * (TAU / 7) + j() * 0.12), 0.9 + j() * 1.6, 13, 10, 8, 4.8 + j() * 1.5);                      // upper ring
+  for (let i = 0; i < 9; i++) { const l = wrap(i * (TAU / 9) + 0.1); if (Math.abs(l) < 1.0) continue; add(0.55 + j() * 0.08, l, Math.PI + j() * 0.8, 13, 10.5, 8.5, 7 + j() * 1.2); } // temples + back
+  for (let i = 0; i < 8; i++) { const l = wrap(i * (TAU / 8) + 0.3); if (Math.abs(l) < 2.0) continue; add(0.12 + j() * 0.1, l, Math.PI + j() * 0.6, 12, 8.5, 6.5, 4.6 + j()); }       // behind the ears
+  for (let i = 0; i < 6; i++) { const l = wrap(Math.PI + (i - 2.5) * 0.34 + 0.05); add(-0.22 + j() * 0.08, l, Math.PI + j() * 0.4, 10, 7.5, 6, 2.8); }
+  for (let i = 0; i < 7; i++) { const l = wrap(Math.PI + (i - 3) * 0.28 + 0.1); add(-0.52 + j() * 0.08, l, Math.PI + j() * 0.4, 11, 7.5, 6, 2.4); }                  // nape
+  // quiff: big sweep from the character's right-front over the crown
+  add(1.0, -0.55, Math.PI * 0.85, 15, 9, 7.5, 6.3); add(1.08, 0.05, Math.PI * 0.9, 16, 10, 8.5, 7.3); add(0.98, 0.7, Math.PI * 0.8, 13, 8.5, 7.5, 6.3);
+  // front hairline: a row of short locks hanging over the forehead; their lower edges (smooth ellipsoid edges) ARE the visible hairline
+  add(0.9, -0.15, Math.PI, 5, 7, 4.5, 3.2, 0.5); add(0.92, 0.3, Math.PI, 4.5, 6.5, 4.5, 3.2, 0.5); add(0.9, 0.75, Math.PI, 5, 6.5, 4.5, 3.2, 0.5);
+  add(0.75, 1.1, Math.PI, 9, 6, 5, 3.6, 0.55);                                                                   // character's left temple, falls toward the ear
+  add(0.6, -1.15, Math.PI, 9, 6.5, 5, 3.8, 0.55);                                                                // character's right temple
+  add(0.82, -0.62, Math.PI * 1.02, 11, 4.8, 4.5, 3.6, 0.75);                                                     // the long strand that falls over the right brow
+  add(0.1, 1.3, Math.PI, 5, 4, 3.4, 2.4, 0.6); add(0.1, -1.3, Math.PI, 5, 4, 3.4, 2.4, 0.6);                     // sideburns
   return L;
 })();
-const S_CLUMPS = CLUMPS.map((c, i) => { const S = clumpSurf(c); const own = hash(i * 3.7 + 0.5) < 0.5; return {...S, shade: (k: string, nn: V3) => (own && celLit(nn) > 0.9 ? 'hairhi' : k)} as Surf; });
+const S_CLUMPS = CLUMPS.map((c, i) => {
+  const S = clumpSurf(c), patch = hash(i * 3.7 + 0.5) < 0.4, rim = hash(i * 5.1 + 0.2) < 0.75;
+  // 3 flat tones like the reference: base, deep shadow pockets under the locks, and a thin light edge on the upper-left contour
+  return {...S, shade: (k: string, nn: V3) => (celLit(nn) < -0.15 ? 'hairsh' : rim && nn[2] < 0.5 && -0.67 * nn[0] + 0.74 * nn[1] > 0.6 ? 'hairhi' : patch && celLit(nn) > 0.92 ? 'hairhi' : k)} as Surf;
+});
 
 const ellipse = (mu: number, l: number, dl: number, dm: number, n = 18): [number, number][] =>
   Array.from({length: n}, (_, i) => [mu + dm * Math.sin((i / n) * TAU), l + dl * Math.cos((i / n) * TAU)]);
 const faceDecals = (): Decal[] => {
   const out: Decal[] = [];
   for (const sg of [-1, 1]) {
-    const le = 0.45 * sg, me = -0.05;
-    out.push({kind: 'fill', pts: ellipse(me, le, 0.155, 0.178), fill: OL, lift: 0.5});
-    out.push({kind: 'fill', pts: ellipse(me + 0.085, le + 0.055, 0.05, 0.05, 10), fill: '#fff', lift: 0.7});
+    const le = 0.42 * sg, me = -0.11;
+    out.push({kind: 'fill', pts: ellipse(me, le, 0.15, 0.175), fill: OL, lift: 0.5});
+    out.push({kind: 'fill', pts: ellipse(me + 0.085, le + 0.055 * sg * sg, 0.05, 0.05, 10), fill: '#fff', lift: 0.7});
+    out.push({kind: 'fill', pts: ellipse(me - 0.085, le - 0.05, 0.022, 0.022, 8), fill: '#fff', lift: 0.7});            // second, small glint
+    // upper lid: thick line over the eye that flicks out at the outer corner
+    out.push({kind: 'line', pts: Array.from({length: 11}, (_, i) => { const a = Math.PI * (1.08 + (i / 10) * 0.84); return [me + 0.185 * -Math.sin(a) * 0.9 + 0.02, le + sg * 0.17 * Math.cos(a) + sg * 0.03 * (i / 10)] as [number, number]; }), w: 1.5, stroke: OL, lift: 0.55});
     // brow: thick arch, higher toward the outside
     out.push({kind: 'line', pts: Array.from({length: 9}, (_, i) => { const k = i / 8; return [0.24 + 0.07 * Math.sin(Math.PI * k) + 0.015 * k, sg * (0.2 + 0.58 * k)] as [number, number]; }), w: 1.5, stroke: OL, lift: 0.5});
   }
-  out.push({kind: 'line', pts: [[-0.3, 0.0], [-0.33, 0.03], [-0.3, 0.06]], w: 0.9, stroke: OL, lift: 0.6});
-  out.push({kind: 'line', pts: Array.from({length: 9}, (_, i) => { const x = -1 + i / 4; return [-0.56 + 0.075 * x * x, 0.32 * x] as [number, number]; }), w: 1.25, stroke: OL, lift: 0.5});
+  out.push({kind: 'line', pts: [[-0.4, 0.0], [-0.43, 0.03], [-0.4, 0.06]], w: 0.9, stroke: OL, lift: 0.6});
+  out.push({kind: 'line', pts: Array.from({length: 9}, (_, i) => { const x = -1 + i / 4; return [-0.66 + 0.075 * x * x, 0.28 * x] as [number, number]; }), w: 1.25, stroke: OL, lift: 0.5});
   return out;
 };
 // ears: small ellipsoids that stick out of the head
 const earSurf = (sg: number): Surf => {
-  const c: V3 = [sg * 22.4, -100, -1.2], r: V3 = [2.8, 5.6, 3.6];
+  const c: V3 = [sg * 23, -97.6, -2], r: V3 = [3.3, 6.8, 4.6];
   return {
     s0: -Math.PI / 2, s1: Math.PI / 2, ns: 10, nt: 20,
     pt: (mu, t, lift = 0) => { const cm = Math.cos(mu), k = 1 + lift / 4; return [c[0] + r[0] * k * Math.sin(t) * cm, c[1] + r[1] * k * Math.sin(mu), c[2] + r[2] * k * Math.cos(t) * cm]; },
@@ -143,7 +159,7 @@ const armSurf = (sg: number): Surf => ringSurf({
   shade: (k, n) => (celLit(n) < 0.0 ? (k === 'skin' ? 'skinsh' : 'shirtSh') : k),
 });
 
-const FILL = {skin: C.skin, skinsh: C.skinSh, hair: C.hair, hairhi: C.hairhi, shirt: C.shirt, shirtSh: C.shirtSh, cuff: C.shirt, belt: C.belt, pants: C.pants, pantsSh: '#172038'};
+const FILL = {skin: C.skin, skinsh: C.skinSh, hair: C.hair, hairsh: '#1f1f27', hairhi: C.hairhi, shirt: C.shirt, shirtSh: C.shirtSh, cuff: C.shirt, belt: C.belt, pants: C.pants, pantsSh: '#172038'};
 const circle = (s: number, t: number, ds: number, dt: number, n = 8): [number, number][] => Array.from({length: n}, (_, i) => [s + ds * Math.sin((i / n) * TAU), t + dt * Math.cos((i / n) * TAU)]);
 
 const torsoDecals = (): Decal[] => {
@@ -219,7 +235,7 @@ export const BustB: React.FC<{yaw: number; x: number; yBottom: number; scale: nu
       <SurfLayer S={S_COLLAR} yaw={th} fills={FILL} order={['shirt', 'shirtSh']} />
       {arms.filter((a) => a.near).map((a) => arm(a.sg))}
       {ear(-1, false)}{ear(1, false)}
-      <SurfLayer S={[HEAD, ...S_CLUMPS]} yaw={th} fills={FILL} order={['skin', 'hair', 'hairhi']}>
+      <SurfLayer S={[HEAD, ...S_CLUMPS]} yaw={th} fills={FILL} order={['skin', 'hair', 'hairsh', 'hairhi']}>
         <Decals S={HEAD} yaw={th} list={FACE} />
       </SurfLayer>
       {ear(-1, true)}{ear(1, true)}
