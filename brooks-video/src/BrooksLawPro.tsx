@@ -139,6 +139,7 @@ const bumpSq = (tt: number, id: number) => {
 type Fig = {x: number; P: P3; sy: number; roll: {x: number; y: number} | null; ww: number; phi: number; rollV?: number};
 const BASE_Y = FENCE_H + 36;      // feet line: in front of the fence
 const PS = 1.0;                   // puppet scale
+const PROUD_SHIFT = [82, 90, 80];   // px the helpers slide left after completion (proud line-up)
 const ROLL_DX = 40;               // roller sits to the painter's right (screen) when seen from behind
 const Lb = (s: number, ab: number, s2: number, ab2: number, fp = 0): Limb => ({s, ab, s2, ab2, fp});
 const lerpLimb = (a: Limb, b: Limb, k: number): Limb => ({s: lerp(a.s, b.s, k), ab: lerp(a.ab, b.ab, k), s2: lerp(a.s2, b.s2, k), ab2: lerp(a.ab2, b.ab2, k), fp: lerp(a.fp || 0, b.fp || 0, k)});
@@ -231,7 +232,10 @@ const helperLayout = (tt: number, i: number) => {
   const a = lerp(from, stand, enter);
   const jamX = mx + 70 * (i + 1) + Math.sin(tt * 2.6 + i * 2.1) * 7 * jw;
   const b = lerp(a, jamX, toJam);
-  return lerp(b, END_POS[i] - ROLL_DX, spread) + kickX(tt, i + 1);
+  // once the fence is finished (nobody paints any more) the helpers step apart into an even proud line-up: their painting spots
+  // end up only ~45 px from the main painter, so two bodies/faces overlapped. Sliding starts after completion, no timeline change.
+  const line = easeInOut(clamp((tt - completedAt(false)) / 1.2, 0, 1));
+  return lerp(b, END_POS[i] - ROLL_DX, spread) + kickX(tt, i + 1) - PROUD_SHIFT[i] * line;
 };
 const helperFig = (tt: number, i: number): Fig => {
   const h = hourAt(tt);
@@ -372,11 +376,18 @@ const smoothPose = (samples: any[]): ProPose => {
 };
 
 const Actor: React.FC<{fig: Fig; figFn: (tt: number) => Fig; t: number; id: string; dark?: boolean}> = ({fig, figFn, t}) => {
-  const vb = viewBlend(fig.P.yaw);
+  // view crossfade only while the body is really turning: a standing pose whose yaw sits near a view boundary must not show two
+  // half-transparent heads (double face). When the yaw is (almost) still the blend snaps to the nearest single view.
+  const turn = Math.abs(fig.P.yaw - figFn(t - 1 / 30).P.yaw) * 30;                // deg / s
+  const hold = 1 - smooth(turn, 12, 40);
+  const vb0 = viewBlend(fig.P.yaw);
+  const wB = vb0.b ? vb0.w + (((vb0.w > 0.5 ? 1 : 0) - vb0.w) * hold) : 0;
+  const vb = {...vb0, w: wB};
   const sx = 1 / Math.max(0.85, fig.sy);
   const r = fig.roll;
-  const views: {v: ProView; flip: boolean; op: number}[] = [{v: vb.a, flip: vb.flipA, op: 1 - clamp(2 * vb.w - 1, 0, 1)}];
-  if (vb.b) views.push({v: vb.b, flip: vb.flipB, op: clamp(2 * vb.w, 0, 1)});
+  const views: {v: ProView; flip: boolean; op: number}[] = [];
+  if (1 - clamp(2 * vb.w - 1, 0, 1) > 0.001) views.push({v: vb.a, flip: vb.flipA, op: 1 - clamp(2 * vb.w - 1, 0, 1)});
+  if (vb.b && clamp(2 * vb.w, 0, 1) > 0.001) views.push({v: vb.b, flip: vb.flipB, op: clamp(2 * vb.w, 0, 1)});
   const past = Array.from({length: SMOOTH_N}).map((_, i) => (i === 0 ? fig : figFn(t - i * SMOOTH_DT)));
   past.forEach((f, i) => { const g = figFn(t - i * SMOOTH_DT - 1 / 30); (f as any).rollV = f.roll && g.roll ? (f.roll.y - g.roll.y) * 30 : 0; });
   const poses = views.map((q) => smoothPose(past.map((f, i) => buildPose(i === 0 ? fig : {...f, P: {...f.P, yaw: fig.P.yaw}}, q.v, q.flip, vb.proj))));
