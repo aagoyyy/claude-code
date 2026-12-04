@@ -3,6 +3,7 @@
 import React from 'react';
 import {staticFile} from 'remotion';
 import rigJson from './proRig.json';
+import {gait, WALK, RUN, LegGeom, gaitGain, smootherstep, mixLoco, softMin} from './ProMotion';
 
 type Pt = [number, number];
 type PartBox = {file: string; x: number; y: number; w: number; h: number};
@@ -16,7 +17,8 @@ export type ProView = 'front' | 'q_front' | 'side' | 'q_back' | 'back';
 // angles in degrees, screen plane, clockwise positive, for the right-facing figure.
 // u = upper arm, f = forearm (relative), t = thigh, s = shin (relative). A = screen-left limb, B = screen-right limb.
 export type HandName = 'open' | 'fist' | 'up' | 'relax' | 'point';
-export type ProPose = Partial<Record<'torso' | 'head' | 'uA' | 'fA' | 'uB' | 'fB' | 'tA' | 'sA' | 'tB' | 'sB' | 'dx' | 'dy' | 'hrA' | 'hrB', number>> & {
+export type ProPose = Partial<Record<'torso' | 'head' | 'uA' | 'fA' | 'uB' | 'fB' | 'tA' | 'sA' | 'tB' | 'sB' | 'ftA' | 'ftB' | 'dx' | 'dy' | 'hrA' | 'hrB', number>> & {
+  // ftA/ftB = extra foot pitch about the ankle (deg, + = toes down), relative to the shin
   handA?: HandName; handB?: HandName; mirA?: boolean; mirB?: boolean; // swap-in hand sprites (hr = extra hand rotation)
 };
 const deg = (a: Pt, b: Pt) => (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
@@ -79,7 +81,9 @@ export const proPlace = (v: ProView, P: ProPose, x: number, y: number, scale: nu
   const restAn = Math.max(j.anA![1], j.anB ? j.anB[1] : 0);
   const lowAn = Math.max(fk.anA[1], fk.anB[1]);
   const gy = ground ? restAn - lowAn : 0;
-  const ax = (j.pel as Pt)[0], G = restGround(v);
+  // anchor on the middle of the hips, not the pelvis joint: the 3/4 views carry the pelvis off-centre, which made every
+  // view swap (and the crossfade between views) jump sideways
+  const ax = j.hiB ? ((j.hiA as Pt)[0] + (j.hiB as Pt)[0]) / 2 : (j.pel as Pt)[0], G = restGround(v);
   const map = (p: Pt) => ({x: x + (flip ? -1 : 1) * (p[0] - ax + (P.dx ?? 0)) * scale, y: y + (p[1] - G + gy + (P.dy ?? 0)) * scale});
   return {fk, gy, ax, G, map};
 };
@@ -149,62 +153,79 @@ export const ProFigure: React.FC<{view: ProView; P: ProPose; x: number; y: numbe
   );
 };
 
-// ---------- pose library (u = phase in radians) ----------
+// ---------- view blending (continuous turning) ----------
+// yaw -> up to two neighbouring views + a crossfade weight. Front/back are never mirrored (the watch would jump hands).
+const VIEWS: ProView[] = ['front', 'q_front', 'side', 'q_back', 'back'];
+export const viewBlend = (yaw: number, half = 0.22) => {
+  const y = ((yaw % 360) + 540) % 360 - 180; // (-180, 180]
+  const c = Math.abs(y) / 45, i = Math.min(3, Math.floor(c)), f = c - i;
+  const flipOf = (v: ProView) => (v === 'front' || v === 'back' ? false : y < 0);
+  const w = smootherstep((f - (0.5 - half)) / (2 * half));
+  const a = VIEWS[i], b = VIEWS[i + 1];
+  // far side of the crossfade: only draw one view
+  if (w <= 0) return {a, flipA: flipOf(a), b: null as ProView | null, flipB: false, w: 0, proj: Math.abs(Math.sin(yaw * Math.PI / 180))};
+  if (w >= 1) return {a: b, flipA: flipOf(b), b: null as ProView | null, flipB: false, w: 0, proj: Math.abs(Math.sin(yaw * Math.PI / 180))};
+  return {a, flipA: flipOf(a), b: b as ProView | null, flipB: flipOf(b), w, proj: Math.abs(Math.sin(yaw * Math.PI / 180))};
+};
+
+// ---------- pose library (u = phase in radians; every pose is a pure, continuous function of it) ----------
+// leg geometry of a view, read lazily (the vector rig overrides some joints on import). The side view has one visible leg: B reuses A.
+const legsOf = (v: ProView): {A: LegGeom; B: LegGeom} => {
+  const j = RIG[v].joints as Record<string, Pt>;
+  const g = (s: 'A' | 'B'): LegGeom => { const L = limbSrc(v, s); return {hip: j['hi' + L], knee: j['kn' + L], ankle: j['an' + L]}; };
+  return {A: g('A'), B: g('B')};
+};
+
+// standing: breathing, weight shift and arms that trail the torso (overlapping action). Harmonics 1 and 2 only, so it loops cleanly.
 export const proIdle = (u: number): ProPose => {
-  const b = Math.sin(u);
-  return {torso: 0.6 * b, head: -1.2 * Math.sin(u + 0.6), uA: 2 + 1.5 * b, fA: -2, uB: -2 - 1.5 * b, fB: 2, dy: -0.8 * (0.5 + 0.5 * Math.sin(u * 2))};
-};
-export const proWalk = (phi: number, amp = 1): ProPose => {
-  const leg = (ph: number) => {
-    const a = 24 * amp * Math.sin(ph);
-    const knee = 4 + 50 * amp * Math.pow(Math.max(0, Math.cos(ph + Math.PI / 6)), 1.5);
-    return {t: -a, s: knee};
-  };
-  const LA = leg(phi), LB = leg(phi + Math.PI);
-  const sA = Math.sin(phi);
+  const br = Math.sin(u - 0.35);
   return {
-    torso: -3, head: 2 + Math.sin(phi * 2) * 0.8,
-    tA: LA.t, sA: LA.s, tB: LB.t, sB: LB.s,
-    uA: 20 * amp * sA, fA: -(10 + 14 * Math.max(0, -sA)), uB: -20 * amp * sA, fB: -(10 + 14 * Math.max(0, sA)),
+    torso: 0.55 * br, head: -1.0 * Math.sin(u - 0.9) + 0.4 * Math.sin(2 * u - 0.2),
+    uA: 2 + 1.6 * Math.sin(u - 1.3), fA: -2 - 1.2 * Math.sin(u - 1.9), uB: -2 - 1.6 * Math.sin(u - 1.5), fB: 2 + 1.2 * Math.sin(u - 2.1),
+    dx: 0.9 * Math.sin(u + 0.8), dy: -0.7 * (0.5 + 0.5 * br),
   };
 };
-export const proRun = (phi: number): ProPose => {
-  const leg = (ph: number) => {
-    const a = 6 + 38 * Math.sin(ph);
-    const knee = 16 + 96 * Math.pow(Math.max(0, Math.cos(ph + Math.PI / 6)), 1.3);
-    return {t: -a, s: knee};
-  };
-  const LA = leg(phi), LB = leg(phi + Math.PI);
-  const sA = Math.sin(phi);
-  return {
-    torso: -14, head: 9, tA: LA.t, sA: LA.s, tB: LB.t, sB: LB.s,
-    uA: -16 + 34 * sA, fA: -92 - 10 * Math.max(0, -sA),
-    // far arm stays tucked behind the body so its sleeve never sticks out of the back
-    uB: Math.min(6, -16 - 34 * sA), fB: -100 - 10 * Math.max(0, sA),
-    handA: 'fist', handB: 'fist', hrA: -10, hrB: -10, dy: -6 * Math.abs(Math.cos(phi)),
-  };
+// walk cycle: phi = phase (one cycle = two steps), amp = 0..1 gait amount (0 = standing), view = the view the pose is for,
+// proj = share of the forward/back motion the camera sees (|sin yaw|)
+export const proWalk = (phi: number, amp = 1, view: ProView = 'side', proj = 1): ProPose => {
+  const L = legsOf(view);
+  return gait(L.A, L.B, phi, WALK, amp * gaitGain(proj), proj);
 };
-// back view: right arm raised holding the roller, left arm relaxed
+export const proRun = (phi: number, amp = 1, view: ProView = 'side', proj = 1): ProPose => {
+  const L = legsOf(view);
+  const o = gait(L.A, L.B, phi, RUN, amp, proj);
+  // the far arm stays tucked behind the body so its sleeve never sticks out of the back (smooth limit, no kink)
+  return {...o, uB: softMin(o.uB, 8 * amp), handA: 'fist', handB: 'fist', hrA: -10 * amp, hrB: -10 * amp};
+};
+// walking <-> standing: k = 0..1 eased by the caller, the idle fades while the gait ramps in
+export const proLoco = (uIdle: number, phi: number, k: number, view: ProView = 'side', proj = 1): ProPose =>
+  mixLoco(proIdle(uIdle), proWalk(phi, k, view, proj), k * gaitGain(proj));
+
+// back view: right arm raised holding the roller, left arm relaxed. The body leans into each stroke, the head and the free arm trail it.
 export const proPaint = (u: number): ProPose => {
-  const k = 0.5 - 0.5 * Math.cos(u * 2);
+  const k = 0.5 - 0.5 * Math.cos(u * 2), kl = 0.5 - 0.5 * Math.cos(u * 2 - 0.7), br = Math.sin(u - 0.35);
   return {
-    torso: 1.5 * Math.sin(u * 2), head: -3 + 2 * k,
+    torso: 1.6 * Math.sin(u * 2 - 0.45) + 0.3 * br, head: -3 + 2 * kl,
     uB: -150 - 10 * k, fB: -40 + 34 * k, handB: 'fist', hrB: 0,
-    uA: 4 + 2 * k, fA: -3, tA: 2, tB: -3, sB: 2,
+    uA: 4 + 2 * kl + 0.8 * br, fA: -3 - 1.5 * kl, tA: 2 + 0.8 * Math.sin(u * 2 - 0.5), tB: -3, sB: 2,
+    dx: 1.1 * Math.sin(u * 2 - 0.4), dy: -0.6 * (0.5 + 0.5 * br),
   };
 };
-// 3/4 front, arm pointing to the right with the pointing hand
+// 3/4 front, arm pointing to the right with the pointing hand; the head nods after the arm, the other arm settles after it
 export const proTeach = (u: number): ProPose => {
-  const p = Math.max(0, Math.sin(u * 2)) ** 2;
-  return {torso: -1 - p, head: -3 - 2 * p, uB: -84 + 4 * p, fB: -4 - 3 * p, handB: 'point', uA: 5, fA: -8, tA: 1, tB: -2};
+  const p = Math.max(0, Math.sin(u * 2)) ** 2, pl = Math.max(0, Math.sin(u * 2 - 0.6)) ** 2, br = Math.sin(u - 0.35);
+  return {
+    torso: -1 - p + 0.35 * br, head: -3 - 2 * pl, uB: -84 + 4 * p, fB: -4 - 3 * pl, handB: 'point',
+    uA: 5 + 0.9 * Math.sin(u - 1.2), fA: -8, tA: 1, tB: -2, dy: -0.5 * (0.5 + 0.5 * br),
+  };
 };
 // scratching the head with the screen-left hand
 export const proConfused = (u: number): ProPose => {
-  const w = Math.sin(u * 2);
-  return {torso: -1.5, head: 7 - 3 * w, uA: 122 - 3 * w, fA: 114 - 6 * w, uB: -3, fB: 2};
+  const w = Math.sin(u * 2), wl = Math.sin(u * 2 - 0.8), br = Math.sin(u - 0.35);
+  return {torso: -1.5 + 0.35 * br, head: 7 - 3 * wl, uA: 122 - 3 * w, fA: 114 - 6 * wl, uB: -3 - 0.8 * Math.sin(u - 1.3), fB: 2, dy: -0.5 * (0.5 + 0.5 * br)};
 };
 export const proProud = (u: number): ProPose => {
-  const b = Math.sin(u * 2);
-  return {torso: 0, head: 1.2 * b, uA: 34, fA: -66, uB: -34, fB: 66, dy: -1.5 * (0.5 + 0.5 * b)};
+  const b = Math.sin(u * 2), bl = Math.sin(u * 2 - 0.7);
+  return {torso: 0.4 * bl, head: 1.2 * bl, uA: 34 + 0.8 * b, fA: -66, uB: -34 - 0.8 * b, fB: 66, dy: -1.5 * (0.5 + 0.5 * b)};
 };
 export const proT: ProPose = {uA: 78, fA: 6, uB: -77, fB: -11, tA: 3, tB: -3};

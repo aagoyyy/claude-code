@@ -1,9 +1,10 @@
 import React from 'react';
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, useCurrentFrame, useVideoConfig} from 'remotion';
 import {fontCss, useFonts, sans, mono, GRAIN} from './BrooksLaw';
 import {Panel, Lbl} from './CharacterSheet';
 import {ProVecFigure} from './ProVec';
-import {ProFigure as ProFigureCut, ProPose, ProView, proPlace, proIdle, proWalk, proRun, proPaint, proTeach, proConfused, proProud, proT, viewOf} from './ProRig';
+import {ProFigure as ProFigureCut, ProPose, ProView, proPlace, proIdle, proWalk, proRun, proLoco, proPaint, proTeach, proConfused, proProud, proT, viewBlend} from './ProRig';
+import {WALK, RUN, groundSpeed, easeInOut, clamp} from './ProMotion';
 
 const RED = '#ff1f3d';
 const TAU = Math.PI * 2;
@@ -117,6 +118,16 @@ export const ProCharacterSheet: React.FC<{vec?: boolean}> = ({vec = false}) => {
           </g>
         ))}
 
+        {/* ground ticks scroll at the planted-foot speed: a locked foot stays on the same tick */}
+        {([[1, WALK, 30], [2, RUN, 20]] as const).map(([i, G, fpc]) => {
+          const sp = (groundSpeed(G) / fpc) * SC, gap = 46, off = (((-frame * sp) % gap) + gap) % gap;
+          return [-3, -2, -1, 0, 1, 2, 3, 4].map((n) => {
+            const x = lx[i] - 140 + n * gap + off;
+            const a = clamp(1 - Math.abs(x - lx[i]) / 150);
+            return <line key={`${i}${n}`} x1={x} y1={LY + 1} x2={x} y2={LY + 7} stroke="#ffffff" strokeOpacity={0.35 * a} strokeWidth={2} strokeLinecap="round" />;
+          });
+        })}
+
         {/* run speed lines */}
         {[0, 1, 2, 3].map((i) => {
           const off = (t * 3 + i * 0.27) % 1;
@@ -162,19 +173,23 @@ export const ProCharacterSheet: React.FC<{vec?: boolean}> = ({vec = false}) => {
   );
 };
 
-// turntable: walks in place while turning 360°, view swaps hidden by a quick squash
+// turntable: stands, eases into a walk, turns 360 degrees with eased yaw while walking, then settles back to the idle it started
+// from (so the clip loops). Views crossfade over a few degrees instead of swapping; the pose is one continuous function of time.
 export const ProTurntable: React.FC<{vec?: boolean}> = ({vec = false}) => {
   useFonts();
   const ProFigure = vec ? ProVecFigure : ProFigureCut;
   const frame = useCurrentFrame();
-  const t = frame / 30;
-  const yaw = (t / 6) * 360;
-  const {view, flip} = viewOf(yaw);
-  const step = ((yaw % 45) + 45) % 45; // distance to the next swap
-  const near = Math.min(Math.abs(step - 22.5), 45);
-  const squash = 1 - 0.04 * Math.max(0, 1 - near / 4);
-  const walking = view === 'side';
-  const P = walking ? proWalk(t * Math.PI * 2) : proIdle(t * Math.PI);
+  const {durationInFrames: T} = useVideoConfig();
+  const walk = easeInOut(clamp(frame / 30)) * easeInOut(clamp((T - frame) / 30)); // 0 -> 1 -> 0
+  const yaw = 360 * easeInOut(clamp((frame - 18) / (T - 36)));
+  const vb = viewBlend(yaw);
+  const phi = (frame / 30) * Math.PI * 2, uIdle = (frame / 60) * Math.PI * 2;
+  const draw = (view: ProView, flip: boolean, opacity: number, key: string) => (
+    <g key={key} opacity={opacity}>
+      <ProFigure view={view} P={proLoco(uIdle, phi, walk, view, vb.proj)} x={960} y={900} scale={2.1} flip={flip} />
+    </g>
+  );
+  const sq = 1 - 0.05 * Math.sin(Math.PI * vb.w); // slight narrowing while the views cross over: reads as turning
   return (
     <AbsoluteFill>
       <style>{fontCss}</style>
@@ -182,12 +197,47 @@ export const ProTurntable: React.FC<{vec?: boolean}> = ({vec = false}) => {
       <svg width={1920} height={1080} style={{position: 'absolute'}}>
         <defs><radialGradient id="sh"><stop offset="0" stopColor="#000" stopOpacity="0.5" /><stop offset="1" stopColor="#000" stopOpacity="0" /></radialGradient></defs>
         <ellipse cx={960} cy={900} rx={150} ry={22} fill="url(#sh)" />
-        <ProFigure view={view} P={P} x={960} y={900} scale={2.1} flip={flip} squash={squash} />
+        <g transform={`translate(960 0) scale(${sq} 1) translate(-960 0)`}>
+          {/* two-stage crossfade: the new view fades in over the old one (no see-through hole), then the old view fades out
+              so nothing sticking out of the new silhouette vanishes in a single frame */}
+          {draw(vb.a, vb.flipA, 1 - clamp(2 * vb.w - 1), 'a')}
+          {vb.b && draw(vb.b, vb.flipB, clamp(2 * vb.w), 'b')}
+        </g>
       </svg>
       <div style={{position: 'absolute', left: 90, top: 60, fontFamily: mono, fontSize: 18, letterSpacing: 4, color: '#ff4a62'}}>
         TURNTABLE · {String(Math.round(yaw % 360)).padStart(3, '0')}°
       </div>
       <AbsoluteFill style={{backgroundImage: GRAIN, opacity: 0.06, mixBlendMode: 'overlay'}} />
+    </AbsoluteFill>
+  );
+};
+
+// frame-by-frame inspection strip: one gait cycle sampled every few frames, ground line, planted foot marked
+export const ProGaitStrip: React.FC<{vec?: boolean; run?: boolean}> = ({vec = true, run = false}) => {
+  useFonts();
+  const ProFigure = vec ? ProVecFigure : ProFigureCut;
+  const G = run ? RUN : WALK, fpc = run ? 20 : 30, n = 10, step = fpc / n;
+  const x0 = 150, dx = 180, GY = 640;
+  return (
+    <AbsoluteFill>
+      <style>{fontCss}</style>
+      <AbsoluteFill style={{background: 'radial-gradient(ellipse 90% 80% at 50% 35%, #2c0710 0%, #1a0409 55%, #0c0205 100%)'}} />
+      <svg width={1920} height={1080} style={{position: 'absolute'}}>
+        <line x1={40} y1={GY} x2={1880} y2={GY} stroke="#ff1f3d" strokeOpacity={0.5} strokeWidth={2} />
+        {Array.from({length: n}, (_, i) => {
+          const f = i * step, P = (run ? proRun : proWalk)((f / fpc) * Math.PI * 2);
+          const x = x0 + i * dx, pl = proPlace('side', P, x, GY, 1.0);
+          const planted = (['anA', 'anB'] as const).filter((k) => Math.abs(pl.map(pl.fk[k]).y - Math.max(pl.map(pl.fk.anA).y, pl.map(pl.fk.anB).y)) < 0.5);
+          return (
+            <g key={i}>
+              <ProFigure view="side" P={P} x={x} y={GY} scale={1.0} />
+              {planted.map((k) => <circle key={k} cx={pl.map(pl.fk[k]).x} cy={pl.map(pl.fk[k]).y} r={5} fill="#fff" stroke="#ff1f3d" strokeWidth={2.5} />)}
+              <text x={x} y={GY + 46} fill="#cdb9bd" fontFamily={mono} fontSize={20} textAnchor="middle">f{Math.round(f)}</text>
+            </g>
+          );
+        })}
+        <text x={40} y={70} fill="#fff" fontFamily={sans} fontSize={40} fontWeight={600}>{run ? 'Run' : 'Walk'} cycle · {fpc} frames @ 30 fps · planted ankle marked</text>
+      </svg>
     </AbsoluteFill>
   );
 };

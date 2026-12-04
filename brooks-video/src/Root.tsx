@@ -4,7 +4,7 @@ import {BrooksLaw3D} from './BrooksLaw3D';
 import {BrooksLawMG} from './BrooksLawMG';
 import {BrooksLaw25D, DURATION as DUR25} from './BrooksLaw25D';
 import {CharacterSheet, Turntable} from './CharacterSheet';
-import {ProCharacterSheet, ProTurntable, ProVecPreview} from './ProCharacterSheet';
+import {ProCharacterSheet, ProTurntable, ProVecPreview, ProGaitStrip} from './ProCharacterSheet';
 
 export const Root = () => (
   <>
@@ -24,6 +24,8 @@ export const Root = () => (
   <Composition id="ProVecPreview" component={ProVecPreview} durationInFrames={30} fps={FPS} width={1920} height={1080} />
   <Composition id="ProVecSheet" component={ProCharacterSheet} defaultProps={{vec: true}} durationInFrames={180} fps={FPS} width={1920} height={1080} />
   <Composition id="ProVecTurntable" component={ProTurntable} defaultProps={{vec: true}} durationInFrames={180} fps={FPS} width={1920} height={1080} />
+  <Composition id="ProWalkStrip" component={ProGaitStrip} defaultProps={{vec: true}} durationInFrames={1} fps={FPS} width={1920} height={1080} />
+  <Composition id="ProRunStrip" component={ProGaitStrip} defaultProps={{vec: true, run: true}} durationInFrames={1} fps={FPS} width={1920} height={1080} />
   <Composition id="ProSheet" component={ProCharacterSheet} durationInFrames={180} fps={FPS} width={1920} height={1080} />
   <Composition id="ProTurntable" component={ProTurntable} durationInFrames={180} fps={FPS} width={1920} height={1080} />
   <Composition id="CharacterSheet" component={CharacterSheet} durationInFrames={180} fps={FPS} width={1920} height={1080} />

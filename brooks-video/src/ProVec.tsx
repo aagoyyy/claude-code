@@ -155,7 +155,11 @@ export const ProVecFigure: React.FC<{view: ProView; P: ProPose; x: number; y: nu
     const h0 = lerp(K, An, 0.9), ang = (deg(K, An) + 90) * Math.PI / 180, w = rad.pt[2] * 0.98;
     return (
       <g key={'leg' + s}>
-        <LayerSet L={V['shoe' + L]} transform={sT} />
+        {/* the traced shoe keeps a sliver of sock/hem above the ankle that the pants hide at rest: clip it so a pitched foot never shows it */}
+        <clipPath id={`shoe-${v}-${s}`}><rect x={j['an' + L][0] - 60} y={j['an' + L][1] + 4} width={120} height={80} /></clipPath>
+        <g transform={`${sT} rotate(${(P[`ft${s}`] ?? 0).toFixed(3)} ${j['an' + L][0]} ${j['an' + L][1]})`}>
+          <g clipPath={`url(#shoe-${v}-${s})`}><LayerSet L={V['shoe' + L]} /></g>
+        </g>
         <Outlined d={tube(pts, r)} fill={C.pants} />
         <path d={tube(offset(pts.slice(1), inner * rad.pt[1] * 0.6), [rad.pt[0] * 0.24, rad.pt[1] * 0.22, rad.pt[2] * 0.22])} fill={C.pantsSh} />
         <path d={`M${h0[0] - Math.cos(ang) * w},${h0[1] - Math.sin(ang) * w} L${h0[0] + Math.cos(ang) * w},${h0[1] + Math.sin(ang) * w}`} stroke={OL} strokeWidth={0.9} />
