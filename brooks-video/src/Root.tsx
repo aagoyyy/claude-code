@@ -5,7 +5,7 @@ import {BrooksLawMG} from './BrooksLawMG';
 import {BrooksLaw25D, DURATION as DUR25} from './BrooksLaw25D';
 import {CharacterSheet, Turntable} from './CharacterSheet';
 import {ProCharacterSheet, ProTurntable, ProVecPreview, ProGaitStrip} from './ProCharacterSheet';
-import {SpikeViews, SpikeTurntable, SpikeSweep} from './character/spike/SpikeCompare';
+import {SpikeViews, SpikeTurntable, SpikeSweep, SpikeOverlay, SpikeSweepB} from './character/spike/SpikeCompare';
 
 export const Root = () => (
   <>
@@ -30,6 +30,8 @@ export const Root = () => (
   {/* Phase 0 spike: A (per-view art) vs B (3D skeleton -> flat vector) */}
   <Composition id="SpikeViews" component={SpikeViews} durationInFrames={1} fps={FPS} width={1920} height={1080} />
   <Composition id="SpikeTurntable" component={SpikeTurntable} durationInFrames={180} fps={FPS} width={1920} height={1080} />
+  <Composition id="SpikeSweepB" component={SpikeSweepB} durationInFrames={720} fps={FPS} width={960} height={540} />
+  <Composition id="SpikeOverlay" component={SpikeOverlay} durationInFrames={1} fps={FPS} width={1920} height={1020} />
   <Composition id="SpikeSweep" component={SpikeSweep} durationInFrames={720} fps={FPS} width={960} height={540} />
   <Composition id="ProSheet" component={ProCharacterSheet} durationInFrames={180} fps={FPS} width={1920} height={1080} />
   <Composition id="ProTurntable" component={ProTurntable} durationInFrames={180} fps={FPS} width={1920} height={1080} />

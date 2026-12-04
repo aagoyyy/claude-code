@@ -51,7 +51,7 @@ const orientation = (S: Surf): number => {
 };
 const norm3 = (v: V3): V3 => { const l = len(v); return [v[0] / l, v[1] / l, v[2] / l]; };
 const SUB = 6;           // boundary cells are split SUB x SUB so region edges (hair line, shade edge) are smooth
-const BANDS = 48;        // depth bands for surfaces that overlap themselves (head: hair ledge at the nape vs the face)
+const BANDS = 96;        // depth bands for surfaces that overlap themselves (head: hair ledge at the nape vs the face)
 const BAND_Z = 36;
 
 // Mesh = one black outline underlay + flat colour regions. Region keys come from S.base (static regions) and S.shade (cel shade
@@ -143,12 +143,19 @@ export const Decals: React.FC<{S: Surf; yaw: number; list: Decal[]}> = ({S, yaw,
 };
 
 // one mesh -> outline underlay + flat colour regions
-export const SurfLayer: React.FC<{S: Surf; yaw: number; fills: Record<string, string>; order: string[]; children?: React.ReactNode}> = ({S, yaw, fills, order, children}) => {
-  const m = meshSurf(S, yaw);
+export const SurfLayer: React.FC<{S: Surf | Surf[]; yaw: number; fills: Record<string, string>; order: string[]; ow?: number; children?: React.ReactNode}> = ({S, yaw, fills, order, ow = 1, children}) => {
+  // several surfaces (head + hair clumps) share one outline underlay and one set of depth bands
+  const ms = (Array.isArray(S) ? S : [S]).map((s) => meshSurf(s, yaw));
+  const outline = ms.map((m) => m.outline).join('');
+  const bands: Record<string, string>[] = ms[0].bands.map((_, bi) => {
+    const o: Record<string, string> = {};
+    for (const m of ms) for (const k of Object.keys(m.bands[bi])) o[k] = (o[k] ?? '') + m.bands[bi][k];
+    return o;
+  });
   return (
     <g>
-      <path d={m.outline} fill={OL} stroke={OL} strokeWidth={OW * 2} strokeLinejoin="round" />
-      {m.bands.map((band, bi) => order.filter((k) => band[k]).map((k) => <path key={bi + k} d={band[k]} fill={fills[k]} stroke={fills[k]} strokeWidth={0.5} strokeLinejoin="round" />))}
+      <path d={outline} fill={OL} stroke={OL} strokeWidth={OW * 2 * ow} strokeLinejoin="round" />
+      {bands.map((band, bi) => order.filter((k) => band[k]).map((k) => <path key={bi + k} d={band[k]} fill={fills[k]} stroke={fills[k]} strokeWidth={0.5} strokeLinejoin="round" />))}
       {children}
     </g>
   );

@@ -100,3 +100,38 @@ export const SpikeSweep: React.FC = () => {
     </AbsoluteFill>
   );
 };
+
+// refinement tool: head+shoulders crop, row 1 = A, row 2 = B, row 3 = B at 55% over A (silhouette / proportion check)
+export const SpikeOverlay: React.FC = () => {
+  const yaws = [0, 45, 90, 135, 180], S = 2.6, RH = 340, TOP = 52; // sheet y shown from TOP
+  const cx = (i: number) => 192 + i * 384;
+  const y215 = (r: number) => r * RH + (215 - TOP) * S;
+  return (
+    <AbsoluteFill style={{background: '#1a0409'}}>
+      <svg width={1920} height={RH * 3} style={{position: 'absolute'}}>
+        {[0, 1, 2].map((r) => (
+          <svg key={r} x={0} y={r * RH} width={1920} height={RH} viewBox={`0 ${r * RH} 1920 ${RH}`}>
+            {yaws.map((y, i) => (
+              <g key={i}>
+                {r !== 1 && <BustA yaw={y} x={cx(i)} yBottom={y215(r)} scale={S} id={`ov${r}${i}`} />}
+                {r !== 0 && <g opacity={r === 2 ? 0.55 : 1}><BustB yaw={y} x={cx(i)} yBottom={y215(r)} scale={S} /></g>}
+              </g>
+            ))}
+          </svg>
+        ))}
+      </svg>
+    </AbsoluteFill>
+  );
+};
+
+// B only, uniform 0.5 deg / frame at 30 fps (24 s = one full turn): used for the refined-B continuity measurements
+export const SpikeSweepB: React.FC = () => {
+  const f = useCurrentFrame();
+  return (
+    <AbsoluteFill style={{background: '#1a0409'}}>
+      <svg width={960} height={540} style={{position: 'absolute'}}>
+        <BustB yaw={f * 0.5} x={480} yBottom={500} scale={2.5} />
+      </svg>
+    </AbsoluteFill>
+  );
+};
