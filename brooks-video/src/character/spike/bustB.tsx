@@ -26,16 +26,16 @@ const hermite = (pts: number[][], x: number) => {
 export const hairline = (l: number) => hermite(HLINE, Math.abs(l)) + 0.18 * Math.sin(l) * (1 - smooth(Math.abs(l) / 1.5)); // lower on the character's right
 // the scalp is only a thin cap; the volume and the ragged silhouette come from the hair clumps below
 const hairDelta = (mu: number, l: number) => 0.1 * smooth((mu - hairline(l)) / 0.25);
-const faceDelta = (mu: number, l: number) => 0.2 * gauss(l, 0.15) * gauss(mu + 0.27, 0.17) + 0.06 * gauss(l, 0.45) * gauss(mu + 1.05, 0.2);
+const faceDelta = (mu: number, l: number) => 0.2 * gauss(l, 0.15) * gauss(mu + 0.27, 0.17) + 0.11 * gauss(l, 0.42) * gauss(mu + 1.0, 0.24);
 
 const headPt = (mu: number, t: number, lift = 0): V3 => {
   const l = wrap(t), d = 1 + hairDelta(mu, l) + faceDelta(mu, l) + lift / 24, cm = Math.cos(mu);
   return [H.rl * d * Math.sin(l) * cm, H.cu + H.ru * d * Math.sin(mu), H.cf + H.rf * d * Math.cos(l) * cm];
 };
 export const HEAD: Surf = {
-  s0: -Math.PI / 2, s1: Math.PI / 2, ns: 64, nt: 144, sort: true, pt: headPt, ab: () => [H.rl, H.rf], centre: () => [0, H.cu, H.cf],
+  s0: -Math.PI / 2, s1: Math.PI / 2, ns: 56, nt: 128, sort: true, pt: headPt, ab: () => [H.rl, H.rf], centre: () => [0, H.cu, H.cf],
   base: (mu, t) => (mu > hairline(wrap(t)) ? 'hair' : 'skin'),
-  shade: (k, n, mu, t) => (k === 'hair' && celLit(n) + 0.12 * Math.sin(7 * wrap(t) + 3.3 * mu) > 0.84 ? 'hairhi' : k),
+  
 };
 
 
@@ -51,7 +51,7 @@ const clumpSurf = (c: Clump): Surf => {
   const eM = v3n([-H.rl * sl * sm, H.ru * cm, -H.rf * cl * sm]), eL = v3n([H.rl * cl, 0, -H.rf * sl]);
   const a2 = v3n([Math.cos(c.rot) * eM[0] + Math.sin(c.rot) * eL[0], Math.cos(c.rot) * eM[1] + Math.sin(c.rot) * eL[1], Math.cos(c.rot) * eM[2] + Math.sin(c.rot) * eL[2]]);
   const e1 = v3n(v3x(a2, n)), e2 = v3x(n, e1);
-  const O: V3 = [P[0] + n[0] * c.lift + e2[0] * c.len * 0.3, P[1] + n[1] * c.lift + e2[1] * c.len * 0.3, P[2] + n[2] * c.lift + e2[2] * c.len * 0.3];
+  const lf = c.lift - 1.6 - 1.6 * Math.max(0, -Math.sin(c.l)) - 1.2 * Math.max(0, -Math.cos(c.l)), O: V3 = [P[0] + n[0] * lf + e2[0] * c.len * 0.3, P[1] + n[1] * lf + e2[1] * c.len * 0.3, P[2] + n[2] * lf + e2[2] * c.len * 0.3];
   return {
     s0: -Math.PI / 2, s1: Math.PI / 2, ns: 8, nt: 16, sort: true,
     pt: (mu, t, lift = 0) => {
@@ -103,9 +103,9 @@ const earSurf = (sg: number): Surf => {
 };
 
 // ---------------- torso / arms ----------------
-const TORSO_ROWS = [[127, 11.2, 10.4], [131, 17, 11.5], [134, 23, 12.5], [138, 31, 14.5], [141, 36.5, 16.5], [144, 40.5, 18], [148, 43, 19], [152, 42, 20], [157, 34, 21], [161, 30, 21], [170, 29, 21], [185, 27.4, 20.6], [197, 25.4, 19.6], [210, 24.8, 19.2]];
+const TORSO_ROWS = [[126, 11.2, 10.4], [129, 17, 11.5], [131.7, 23, 12.5], [135.5, 31, 14.5], [138.7, 36.5, 16.5], [141.8, 40.5, 18], [146, 43, 19.5], [151, 42, 21], [156, 34, 22], [161, 30, 22.4], [170, 29, 22.2], [185, 27.4, 21.6], [197, 25.4, 20.6], [210, 24.8, 20.0]];
 const torsoSurf = (): Surf => ringSurf({
-  s0: -204, s1: -127, ns: 120, nt: 120, u: (s) => s,
+  s0: -204, s1: -127, ns: 100, nt: 72, u: (s) => s,
   ring: (s) => ({l: 0, f: 0, a: table(TORSO_ROWS, -s, 1), b: table(TORSO_ROWS, -s, 2)}),
   // V neckline: skin on the upper chest between the collar wings
   base: (s, t) => {
@@ -134,10 +134,10 @@ const collarSurf = (): Surf => ringSurf({
   base: () => 'shirt', shade: (k, n) => (k === 'shirt' && celLit(n) < 0 ? 'shirtSh' : k),
 });
 // arm hanging straight: sleeve, rolled cuff, forearm. sg = +1 character's left
-const ARM_LAT = [[137, 28], [142, 31.5], [148, 34.2], [154, 36], [188, 38.2], [230, 40]];
-const ARM_R = [[137, 1.5], [139, 4.5], [142, 7.6], [146, 9.6], [151, 10.4], [178, 10.4], [180.5, 12.2], [196, 12.2], [198, 8.4], [230, 6.6]];
+const ARM_LAT = [[134.5, 28], [139.5, 31.5], [146, 34.2], [154, 36], [188, 37.2], [230, 38.6]];
+const ARM_R = [[134.5, 1.5], [136.5, 4.5], [139.5, 7.6], [144, 9.6], [150, 10.4], [178, 10.4], [180.5, 12.2], [196, 12.2], [198, 8.4], [230, 6.6]];
 const armSurf = (sg: number): Surf => ringSurf({
-  s0: -232, s1: -137, ns: 96, nt: 44, u: (s) => s,
+  s0: -232, s1: -134.5, ns: 72, nt: 32, u: (s) => s,
   ring: (s) => { const y = -s, r = table(ARM_R, y, 1); return {l: sg * table(ARM_LAT, y, 1), f: 1, a: r, b: r}; },
   base: (s) => (-s < 180 ? 'shirt' : -s < 197.5 ? 'cuff' : 'skin'),
   shade: (k, n) => (celLit(n) < 0.0 ? (k === 'skin' ? 'skinsh' : 'shirtSh') : k),
@@ -227,3 +227,4 @@ export const BustB: React.FC<{yaw: number; x: number; yBottom: number; scale: nu
   );
 };
 export {OW};
+export const S_CLUMPS_X = S_CLUMPS; export const S_TORSO_X = S_TORSO; export const S_ARM_X = S_ARM[1];

@@ -32,7 +32,7 @@ export type Surf = {
 };
 
 export type Mesh = {outline: string; bands: Record<string, string>[]};
-const f1 = (v: number) => (Math.round(v * 20) / 20).toString();
+const f1 = (v: number) => (Math.round(v * 10) / 10).toString();
 
 // A parametrised surface has ONE orientation. Vote over the cells which way cross(ds,dt) points relative to the surface centre,
 // so overhangs / steep steps (hair ledges) can never flip individually.
@@ -50,7 +50,7 @@ const orientation = (S: Surf): number => {
   const r = vote >= 0 ? 1 : -1; SIGN.set(S, r); return r;
 };
 const norm3 = (v: V3): V3 => { const l = len(v); return [v[0] / l, v[1] / l, v[2] / l]; };
-const SUB = 6;           // boundary cells are split SUB x SUB so region edges (hair line, shade edge) are smooth
+const SUB = 4;           // boundary cells are split SUB x SUB so region edges (hair line, shade edge) are smooth
 const BANDS = 96;        // depth bands for surfaces that overlap themselves (head: hair ledge at the nape vs the face)
 const BAND_Z = 36;
 
@@ -77,21 +77,33 @@ export const meshSurf = (S: Surf, yaw: number): Mesh => {
   const cam = (n: V3): V3 => [n[0] * ct + n[2] * st, n[1], -n[0] * st + n[2] * ct];
   const paths: Record<string, string>[] = Array.from({length: S.sort ? BANDS : 1}, () => ({}));
   let all = '';
+  let rim = true;
   const emit = (key: string, z: number, a: V3, b: V3, c: V3, d: V3) => {
     if (key === 'skip') return;
     const q = `M${px(a)}L${px(b)}L${px(d)}L${px(c)}Z`; all += q;
     const band = S.sort ? Math.max(0, Math.min(BANDS - 1, Math.floor(((z + BAND_Z) / (2 * BAND_Z)) * BANDS))) : 0;
     paths[band][key] = (paths[band][key] ?? '') + q;
   };
+  // which cells face the camera (geometric normal); the outline underlay is only needed on cells next to a non-facing cell
+  // or the open end of the surface, because every interior outline stroke is covered by the fills painted on top of it
+  const face: boolean[][] = [];
+  for (let i = 0; i < NS; i++) {
+    face[i] = [];
+    for (let j = 0; j < NT; j++) {
+      const j1 = (j + 1) % NT;
+      let n = cross(sub(P[i + 1][j1], P[i][j]), sub(P[i][j1], P[i + 1][j]));
+      if (orient < 0) n = [-n[0], -n[1], -n[2]];
+      face[i][j] = (-n[0] * st + n[2] * ct) / len(n) > 0;
+    }
+  }
+  const edge = (i: number, j: number) => i === 0 || i === NS - 1 || !face[i - 1][j] || !face[i + 1][j] || !face[i][(j + 1) % NT] || !face[i][(j + NT - 1) % NT];
   for (let i = 0; i < NS; i++) {
     const sA = S.s0 + i * ds, sB = sA + ds;
     for (let j = 0; j < NT; j++) {
       const j1 = (j + 1) % NT, tA = j * dt, tB = tA + dt;
       const P00 = P[i][j], P10 = P[i + 1][j], P01 = P[i][j1], P11 = P[i + 1][j1];
-      let n = cross(sub(P11, P00), sub(P01, P10));
-      if (orient < 0) n = [-n[0], -n[1], -n[2]];
-      const nl = len(n);
-      if ((-n[0] * st + n[2] * ct) / nl <= 0) continue; // faces away
+      if (!face[i][j]) continue; // faces away
+      rim = edge(i, j);
       const z = ((P00[2] + P11[2]) / 2) * ct - ((P00[0] + P11[0]) / 2) * st;
       const nc = [N[i][j], N[i + 1][j], N[i][j1], N[i + 1][j1]].map(cam) as V3[];
       const keyAt = (s: number, t: number, w: V3) => { const k = S.base(s, t); return S.shade ? S.shade(k, w, s, t) : k; };

@@ -102,12 +102,12 @@ export const SpikeSweep: React.FC = () => {
 };
 
 // refinement tool: head+shoulders crop, row 1 = A, row 2 = B, row 3 = B at 55% over A (silhouette / proportion check)
-export const SpikeOverlay: React.FC = () => {
+export const SpikeOverlay: React.FC<{bg?: string}> = ({bg = '#1a0409'}) => {
   const yaws = [0, 45, 90, 135, 180], S = 2.6, RH = 340, TOP = 52; // sheet y shown from TOP
   const cx = (i: number) => 192 + i * 384;
   const y215 = (r: number) => r * RH + (215 - TOP) * S;
   return (
-    <AbsoluteFill style={{background: '#1a0409'}}>
+    <AbsoluteFill style={{background: bg}}>
       <svg width={1920} height={RH * 3} style={{position: 'absolute'}}>
         {[0, 1, 2].map((r) => (
           <svg key={r} x={0} y={r * RH} width={1920} height={RH} viewBox={`0 ${r * RH} 1920 ${RH}`}>
