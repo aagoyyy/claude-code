@@ -107,7 +107,7 @@ const bumpSq = (tt: number, id: number) => {
 };
 
 // ======================================================================= figure state (2.5D puppet, pure in tt)
-type Fig = {x: number; P: P3; sy: number; roll: {x: number; y: number} | null; ww: number; phi: number};
+type Fig = {x: number; P: P3; sy: number; roll: {x: number; y: number} | null; ww: number; phi: number; rollV?: number};
 const BASE_Y = FENCE_H + 36;      // feet line: in front of the fence
 const PS = 1.0;                   // puppet scale
 const ROLL_DX = 40;               // roller sits to the painter's right (screen) when seen from behind
@@ -313,7 +313,7 @@ const buildPose = (fig: Fig, view: ProView, flip: boolean, proj: number): ProPos
   // painting from behind: the hand holds the roller handle (IK), the body leans / the free arm counter-swings
   if (fig.roll && view === 'back' && fig.ww < 0.3) {
     const kk = clamp((FENCE_H - 22 - fig.roll.y) / (FENCE_H - 44), 0, 1.05);
-    o = {...o, torso: 7 * (0.5 - kk), head: -3 + 7 * kk, dx: 3.2 * (kk - 0.5), dy: -5 * kk, uA: 6 + 10 * (kk - 0.5), fA: -4, handB: 'fist', hrB: 0};
+    o = {...o, torso: 10 * (0.5 - kk), head: -4 + 9 * kk, dx: 4 * (kk - 0.5), dy: -5 * kk, uA: 6 + 12 * (kk - 0.5), fA: -4 - 5 * kk, handB: 'fist', hrB: clamp(-(fig.rollV ?? 0) * 0.045, -26, 26)};
     const pl0 = proPlace(view, o, fig.x, BASE_Y, PRO_SC, flip);
     const f0 = proFK(view, {...o, uB: 0, fB: 0});
     const tp = (q: Pt) => { const m = pl0.map(q); return [m.x, m.y] as [number, number]; };
@@ -349,12 +349,16 @@ const Actor: React.FC<{fig: Fig; figFn: (tt: number) => Fig; t: number; id: stri
   const views: {v: ProView; flip: boolean; op: number}[] = [{v: vb.a, flip: vb.flipA, op: 1 - clamp(2 * vb.w - 1, 0, 1)}];
   if (vb.b) views.push({v: vb.b, flip: vb.flipB, op: clamp(2 * vb.w, 0, 1)});
   const past = Array.from({length: SMOOTH_N}).map((_, i) => (i === 0 ? fig : figFn(t - i * SMOOTH_DT)));
+  past.forEach((f, i) => { const g = figFn(t - i * SMOOTH_DT - 1 / 30); (f as any).rollV = f.roll && g.roll ? (f.roll.y - g.roll.y) * 30 : 0; });
   const poses = views.map((q) => smoothPose(past.map((f, i) => buildPose(i === 0 ? fig : {...f, P: {...f.P, yaw: fig.P.yaw}}, q.v, q.flip, vb.proj))));
   const q0 = views[0];
   const pl = proPlace(q0.v, poses[0], fig.x, BASE_Y, PRO_SC, q0.flip);
   const hA = pl.map(pl.fk.haA), hB = pl.map(pl.fk.haB);
   const hand = (poses[0] as any).__ik ? hB : hA.y < hB.y ? hA : hB;
   const squash = 1 - 0.05 * Math.sin(Math.PI * vb.w);
+  // squash & stretch: bend the knees under a low reach, rise onto the toes at the top of the stroke
+  const kkS = r && fig.ww < 0.3 ? clamp((FENCE_H - 22 - r.y) / (FENCE_H - 44), 0, 1) : 0.5;
+  const ssy = r && fig.ww < 0.3 ? 1 - 0.045 * (1 - kkS) + 0.02 * kkS : 1;
   return (
     <g>
       <ellipse cx={fig.x} cy={BASE_Y + 3} rx={46} ry={8} fill="#000" opacity={0.42} />
@@ -365,9 +369,9 @@ const Actor: React.FC<{fig: Fig; figFn: (tt: number) => Fig; t: number; id: stri
           <rect x={r.x - 31} y={r.y - 10} width={62} height={21} rx={10.5} fill="#f4f4f8" stroke="#ff1f3d" strokeWidth={3} style={{filter: 'drop-shadow(0 0 6px rgba(255,255,255,.5))'}} />
         </g>
       )}
-      <g transform={`translate(${fig.x},${BASE_Y}) scale(${sx * squash},${fig.sy}) translate(${-fig.x},${-BASE_Y})`}
+      <g transform={`translate(${fig.x},${BASE_Y}) scale(${sx * squash},${fig.sy * ssy}) translate(${-fig.x},${-BASE_Y})`}
         style={{filter: 'drop-shadow(0 0 8px rgba(255,255,255,0.12)) drop-shadow(0 4px 14px rgba(255,31,61,0.25))'}}>
-        {views.map((q, i) => <g key={q.v + q.flip} opacity={q.op}><ProVecFigure view={q.v} P={poses[i]} x={fig.x} y={BASE_Y} scale={PRO_SC} flip={q.flip} /></g>)}
+        {views.map((q, i) => <g key={q.v + q.flip} opacity={q.op}><ProVecFigure view={q.v} P={poses[i]} x={fig.x} y={BASE_Y} scale={PRO_SC} flip={q.flip} smoothArms /></g>)}
       </g>
     </g>
   );

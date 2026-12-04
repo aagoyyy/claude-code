@@ -76,6 +76,52 @@ const offset = (pts: Pt[], o: number): Pt[] =>
     return [p[0] - (dy / l) * o, p[1] + (dx / l) * o];
   });
 
+
+// ---- continuous arm (opt-in "smoothArms"): one chaikin-smoothed centreline through shoulder-elbow-wrist; sleeve, rolled cuff and
+// forearm are bands cut from it, so the bend is one continuous surface instead of rigid pieces that overlap at the elbow ----
+type QP = {x: number; y: number; s: number};
+const centreline = (pts: Pt[]): QP[] => {
+  let Q: {x: number; y: number}[] = [];
+  for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < 10; j++) { const t = j / 10; Q.push({x: pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, y: pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t}); }
+  Q.push({x: pts[pts.length - 1][0], y: pts[pts.length - 1][1]});
+  for (let it = 0; it < 4; it++) {
+    const N = [Q[0]];
+    for (let i = 0; i < Q.length - 1; i++) { const a = Q[i], b = Q[i + 1]; N.push({x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25}, {x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75}); }
+    N.push(Q[Q.length - 1]); Q = N;
+  }
+  let s = 0;
+  return Q.map((q, i) => { if (i) s += Math.hypot(q.x - Q[i - 1].x, q.y - Q[i - 1].y); return {x: q.x, y: q.y, s}; });
+};
+const at = (Q: QP[], s: number) => {
+  const t = Math.max(0, Math.min(Q[Q.length - 1].s, s));
+  let lo = 0, hi = Q.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (Q[m].s <= t) lo = m; else hi = m; }
+  const a = Q[lo], b = Q[hi], k = b.s > a.s ? (t - a.s) / (b.s - a.s) : 0;
+  return {x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k};
+};
+const frameAt = (Q: QP[], s: number) => {
+  const p = at(Q, s), a = at(Q, s - 2.5), b = at(Q, s + 2.5), dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+  return {x: p.x, y: p.y, tx: dx / l, ty: dy / l};
+};
+// outline of the band s in [a0,a1] with half-width r(s); round caps where asked
+const band = (Q: QP[], a0: number, a1: number, r: (s: number) => number, capA = false, capB = false, off = 0) => {
+  const n = Math.max(2, Math.ceil((a1 - a0) / 1.2)), L: string[] = [], R: string[] = [];
+  let f0: any = null, f1: any = null;
+  for (let i = 0; i <= n; i++) {
+    const s = a0 + ((a1 - a0) * i) / n, f = frameAt(Q, s), w = r(s);
+    L.push(`${(f.x - f.ty * (w + off)).toFixed(2)},${(f.y + f.tx * (w + off)).toFixed(2)}`);
+    R.push(`${(f.x + f.ty * (w - off)).toFixed(2)},${(f.y - f.tx * (w - off)).toFixed(2)}`);
+    if (i === 0) f0 = {w}; if (i === n) f1 = {w};
+  }
+  const endB = capB ? `A${f1.w},${f1.w} 0 0 0 ${R[n]}` : `L${R[n]}`, endA = capA ? `A${f0.w},${f0.w} 0 0 0 ${L[0]}` : `L${L[0]}`;
+  return `M${L.join(' L')} ${endB} L${R.slice().reverse().join(' L')} ${endA} Z`;
+};
+const line = (Q: QP[], a0: number, a1: number, off: number) => {
+  const n = Math.max(2, Math.ceil((a1 - a0) / 2)); const o: string[] = [];
+  for (let i = 0; i <= n; i++) { const f = frameAt(Q, a0 + ((a1 - a0) * i) / n); o.push(`${(f.x - f.ty * off).toFixed(2)},${(f.y + f.tx * off).toFixed(2)}`); }
+  return 'M' + o.join(' L');
+};
+
 const Outlined: React.FC<{d: string; fill: string}> = ({d, fill}) => (
   <>
     <path d={d} fill={OL} stroke={OL} strokeWidth={OW * 2} strokeLinejoin="round" />
@@ -108,8 +154,8 @@ const FACE: Partial<Record<ProView, React.ReactNode>> = {
   ),
 };
 
-export const ProVecFigure: React.FC<{view: ProView; P: ProPose; x: number; y: number; scale: number; flip?: boolean; ground?: boolean; squash?: number}> = ({
-  view: v, P, x, y, scale, flip = false, ground = true, squash = 1,
+export const ProVecFigure: React.FC<{view: ProView; P: ProPose; x: number; y: number; scale: number; flip?: boolean; ground?: boolean; squash?: number; smoothArms?: boolean}> = ({
+  view: v, P, x, y, scale, flip = false, ground = true, squash = 1, smoothArms = false,
 }) => {
   const j = RIG[v].joints as Record<string, Pt>;
   const V = VEC[v];
@@ -133,6 +179,46 @@ export const ProVecFigure: React.FC<{view: ProView; P: ProPose; x: number; y: nu
       const mir = hn === 'relax' ? s === 'B' : !!P[`mir${s}`];
       hand = <LayerSet L={H.layers} transform={`${fT} translate(${rw[0]} ${rw[1]}) rotate(${(deg(re, rw) + (P[`hr${s}`] ?? 0)).toFixed(3)}) scale(${HS} ${HS * (mir ? -1 : 1)}) rotate(${-H.dir}) translate(${-H.wrist[0]} ${-H.wrist[1]})`} />;
     } else hand = null; // drawn by the design itself (side view)
+    if (smoothArms) {
+      const Sh = fk['sh' + s], El = fk['el' + s], Wr = fk['wr' + s];
+      const Q = centreline([Sh, El, Wr]);
+      const tot = Q[Q.length - 1].s, lu = Math.hypot(El[0] - Sh[0], El[1] - Sh[1]);
+      const sc = Math.min(lu - 4, tot - 8);                     // cuff centre: just above the elbow, so the bend happens in bare forearm
+      const [s0, s1] = rad.sl, [f0, f1] = rad.fa, cuffR = s1 + 1.1;
+      const rSleeve = (t: number) => s0 + (s1 - s0) * Math.min(1, t / Math.max(1, lu));
+      const rFore = (t: number) => { const k = Math.max(0, Math.min(1, (t - sc) / Math.max(1, tot - sc))); return f0 + (f1 - f0) * k; };
+      const out = flip ? 1 : 1, side = (s === 'A' ? -1 : 1) * out;
+      const watchOn = (D.watch === s) || v === 'side';
+      const seamCol = '#d6dae6';
+      const sleeve = (
+        <g key={'sl' + s}>
+          <Outlined d={band(Q, 2, sc + 5, rSleeve, true, false)} fill={C.shirt} />
+          <path d={band(Q, 4, sc + 3, (t) => rSleeve(t) * 0.3, false, false, side * rSleeve(sc) * 0.62)} fill={C.shirtSh} />
+          <path d={line(Q, 8, sc - 6, -side * rSleeve(sc) * 0.35)} stroke={seamCol} strokeWidth={0.8} fill="none" strokeLinecap="round" />
+        </g>
+      );
+      const fa = (
+        <g key={'fa' + s}>
+          <Outlined d={band(Q, sc - 2, tot + 1, rFore, false, true)} fill={C.skin} />
+          <path d={band(Q, sc + 6, tot - 4, (t) => rFore(t) * 0.3, false, false, side * rFore(tot) * 0.55)} fill={C.skinSh} />
+          {watchOn && <path d={band(Q, tot - 15, tot - 8.5, (t) => rFore(t) + 0.9)} fill={C.watch} stroke={OL} strokeWidth={0.7} strokeLinejoin="round" />}
+        </g>
+      );
+      const cuff = (
+        <g key={'cf' + s}>
+          <Outlined d={band(Q, sc - 6.5, sc + 6.5, () => cuffR)} fill={C.shirt} />
+          <path d={band(Q, sc + 1, sc + 6.5, () => cuffR)} fill={C.shirtSh} />
+          <path d={line(Q, sc + 0.9, sc + 0.9, 0)} stroke={OL} strokeWidth={0.0} fill="none" />
+        </g>
+      );
+      const hn = P[`hand${s}`] ?? D.hand?.(s) ?? (v === 'side' ? 'relax' : null);
+      let hand: React.ReactNode = null;
+      if (hn) {
+        const H = VEC.hands[hn], rw = j['wr' + L], re = j['el' + L], mir = hn === 'relax' ? s === 'B' : !!P[`mir${s}`];
+        hand = <LayerSet L={H.layers} transform={`${fT} translate(${rw[0]} ${rw[1]}) rotate(${(deg(re, rw) + (P[`hr${s}`] ?? 0)).toFixed(3)}) scale(${HS} ${HS * (mir ? -1 : 1)}) rotate(${-H.dir}) translate(${-H.wrist[0]} ${-H.wrist[1]})`} />;
+      }
+      return {sleeve, lower: <g key={'lo' + s}>{fa}{hand}{cuff}</g>};
+    }
     return {
       sleeve: W(D.sleeve(s), uT, 'sl' + s),
       lower: (
