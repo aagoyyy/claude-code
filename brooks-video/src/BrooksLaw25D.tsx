@@ -80,6 +80,35 @@ const fillOf = (i: number, tt: number, solo: boolean) => {
   return 0;
 };
 
+// ---- shared project state (same logic as BrooksLawPro): one source of truth for 'is the fence full?' ----
+type SegStatus = 'PENDING' | 'PAINTING' | 'DONE';
+type ProjectStatus = 'IN_PROGRESS' | 'COMPLETED';
+const SEG_FULL = 0.97; // a segment counts as painted once its fill is visibly full
+const segStatus = (i: number, tt: number, solo: boolean): SegStatus => { const f = fillOf(i, tt, solo); return f >= SEG_FULL ? 'DONE' : f > 0 ? 'PAINTING' : 'PENDING'; };
+// hour in which segment i is painted (the stroke that fills it), and when its stroke ends
+const segHour = (i: number, solo: boolean) => { for (let k = 0; k < doneHOf(solo); k++) if (Pc(k + 1, solo) > i) return k; return doneHOf(solo) - 1; };
+const segDoneAt = (i: number, solo: boolean) => T0 + HOUR * (segHour(i, solo) + 0.82);
+const segAt = (rollerX: number) => clamp(Math.floor((rollerX + 8) / SP), 0, PICKETS - 1); // fence segment under a roller
+const COMPLETED_MEMO: Record<string, number> = {};
+const completedAt = (solo: boolean): number => {
+  const key = solo ? 's' : 't';
+  if (COMPLETED_MEMO[key] === undefined) {
+    let t = T0;
+    for (; t < DURATION; t += 1 / 120) { let all = true; for (let i = 0; i < PICKETS && all; i++) all = segStatus(i, t, solo) === 'DONE'; if (all) break; }
+    COMPLETED_MEMO[key] = t;
+  }
+  return COMPLETED_MEMO[key];
+};
+const projectStatus = (tt: number, solo: boolean): ProjectStatus => (tt >= completedAt(solo) ? 'COMPLETED' : 'IN_PROGRESS');
+// FINISHED weight shared by every painter: 0.5 exactly at the COMPLETED instant (the brush is gone and painting has no weight from then on), 1 once the settle into the finished pose is over
+const finishW = (tt: number, solo: boolean) => smooth(tt, completedAt(solo) - 0.3, completedAt(solo) + 0.3);
+// weight (0..1) with which a painter standing at rollerX may paint: only on a segment that is not DONE yet
+const mayPaint = (tt: number, solo: boolean, rollerX: number) => {
+  const end = segDoneAt(segAt(rollerX), solo);
+  return 1 - smooth(tt, end - 0.35, end);
+};
+
+const PROUD_SHIFT = [82, 90, 80];   // px the helpers slide left after completion (proud line-up)
 const END_POS = [5.8 * SP, 7.3 * SP, 8.7 * SP];
 const JAM_EV = Array.from({length: 6}).map((_, j) => T0 + HOUR * (6.3 + 0.42 * j));
 const pairOf = (j: number) => [j % 3, (j % 3) + 1];
@@ -170,7 +199,7 @@ const mainFig = (tt: number, solo: boolean): Fig => {
     P = {...P, yaw: lerp(176, 90, clamp(w * 1.5, 0, 1))};
     paintW = 1 - clamp(w * 2, 0, 1);
   }
-  const wDone = smooth(tt, T0 + HOUR * dH, T0 + HOUR * dH + 0.6);
+  const wDone = finishW(tt, solo);
   if (!solo) {
     const wT = smooth(h, 2.9, 3.4) * (1 - smooth(h, 5.6, 6.0));
     const wJ = smooth(h, 6.0, 6.4) * (1 - smooth(h, 8.8, 9.3));
@@ -182,7 +211,7 @@ const mainFig = (tt: number, solo: boolean): Fig => {
   paintW *= 1 - clamp(wDone * 2, 0, 1);
   const sy = 1 - (solo ? 0 : 0.08 * bumpSq(tt, 0));
   const pcx = lerp(paintCenter(k, solo), k + 1 < dH ? paintCenter(k + 1, solo) : paintCenter(k, solo), easeInOut(s)) + (solo ? 0 : kickX(tt, 0));
-  const roll = paintW > 0.5 ? {x: pcx, y: FENCE_H - 22 - sk * (FENCE_H - 44)} : null;
+  const roll = paintW > 0.5 && projectStatus(tt, solo) !== 'COMPLETED' ? {x: pcx, y: FENCE_H - 22 - sk * (FENCE_H - 44)} : null;
   return {x, P, sy, roll};
 };
 
@@ -198,7 +227,9 @@ const helperLayout = (tt: number, i: number) => {
   const a = lerp(from, stand, enter);
   const jamX = mx + 70 * (i + 1) + Math.sin(tt * 2.6 + i * 2.1) * 7 * jw;
   const b = lerp(a, jamX, toJam);
-  return lerp(b, END_POS[i] - ROLL_DX, spread) + kickX(tt, i + 1);
+  // after completion the helpers step apart into an even proud line-up (their painting spots are only ~45 px from the main painter)
+  const line = easeInOut(clamp((tt - completedAt(false)) / 1.2, 0, 1));
+  return lerp(b, END_POS[i] - ROLL_DX, spread) + kickX(tt, i + 1) - PROUD_SHIFT[i] * line;
 };
 const helperFig = (tt: number, i: number): Fig => {
   const h = hourAt(tt);
@@ -206,8 +237,8 @@ const helperFig = (tt: number, i: number): Fig => {
   const vx = (x - helperLayout(tt - 1 / 30, i)) * 30;
   const ww = clamp(Math.abs(vx) / 40, 0, 1);
   const wJ = smooth(h, 6.0, 6.4) * (1 - smooth(h, 8.8, 9.3));
-  const wP = smooth(h, 9.6, 10.1);
-  const wDone = smooth(tt, T0 + HOUR * 11, T0 + HOUR * 11 + 0.6);
+  const wP = smooth(h, 9.6, 10.1) * mayPaint(tt, false, x + ROLL_DX + 8);
+  const wDone = finishW(tt, false);
   let P = listenP(tt, i);
   if (i === 1) { const w = smooth(h, 4.2, 4.5) * (1 - smooth(h, 5.2, 5.5)); P = lerpP(P, {...P, armR: Lb(160, 14, 172, 8)}, easeBack(w, 1.5)); }
   if (i === 2) { const w = smooth(h, 3.6, 3.9) * (1 - smooth(h, 4.8, 5.1)); P = lerpP(P, {...P, armL: Lb(150, 55, 197, -55), hRoll: -12}, easeBack(w, 1.4)); }
@@ -227,7 +258,7 @@ const helperFig = (tt: number, i: number): Fig => {
   const ss = tt - arr;
   const sq = ss >= 0 && ss < 0.6 ? Math.exp(-ss * 9) * Math.cos(ss * 26) : 0;
   const sy = 1 - 0.07 * sq - 0.08 * bumpSq(tt, i + 1);
-  const rollOn = (wJ > 0.5 || wP * (1 - wDone) > 0.5) && ww < 0.3;
+  const rollOn = (wJ > 0.5 || wP * (1 - wDone) > 0.5) && ww < 0.3 && projectStatus(tt, false) !== 'COMPLETED';
   const kk = wJ > 0.5 ? 0.3 + 0.35 * Math.sin(tt * 3.6 + i) : sk;
   const roll = rollOn ? {x: x + ROLL_DX + 8, y: FENCE_H - 22 - kk * (FENCE_H - 44)} : null;
   return {x, P, sy, roll};
