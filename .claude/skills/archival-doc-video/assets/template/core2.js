@@ -1,0 +1,55 @@
+const SEGS=[];let CUR=null;
+function seg(n,title,lines,opt={}){CUR={n,title,lines,opt,shots:[]};SEGS.push(CUR);}
+function shot(a,b,fn,sfx=[],o={}){CUR.shots.push({a,b,fn,sfx,...o});}
+// ===== core2.js — primitif tambahan untuk bab 2–9
+function arrow(x1,y1,x2,y2,k,o={}){if(k<=0)return'';const col=o.col||C.red,w=o.w||6,bend=o.bend??.18;const mx=(x1+x2)/2-(y2-y1)*bend,my=(y1+y2)/2+(x2-x1)*bend;
+  const d=`M${f1(x1)},${f1(y1)} Q${f1(mx)},${f1(my)} ${f1(x2)},${f1(y2)}`;const L=Math.hypot(x2-x1,y2-y1)*1.15;
+  const a=Math.atan2(y2-my,x2-mx),hl=w*3.6;const hk=K(k,.85,.15);
+  const head=hk>0?`<path d="M${f1(x2-Math.cos(a-.5)*hl)},${f1(y2-Math.sin(a-.5)*hl)} L${f1(x2)},${f1(y2)} L${f1(x2-Math.cos(a+.5)*hl)},${f1(y2-Math.sin(a+.5)*hl)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${f1(hk)}"/>`:'';
+  return stroke(d,L,k/.85,col,w,1)+head;}
+// awan pikiran (cutout kertas putih)
+function bubble(cx,cy,rx,ry,k,tx,ty,inner=''){if(k<=0)return'';const s=eob(clamp(k));const r=rnd(Math.round(cx+cy));let p='';const N=14;
+  for(let i=0;i<N;i++){const a=i/N*Math.PI*2;const bx=cx+Math.cos(a)*rx*.86,by=cy+Math.sin(a)*ry*.86;p+=`<circle cx="${f1(bx)}" cy="${f1(by)}" r="${f1((rx+ry)*.5*(.2+r()*.06))}"/>`;}
+  const dots=tx!=null?[.35,.62,.82].map((q,i)=>`<circle cx="${f1(lerp(cx,tx,q+.18))}" cy="${f1(lerp(cy+ry*.8,ty,q))}" r="${f1(14-i*4)}"/>`).join(''):'';
+  return `<g transform="translate(${f1(cx)} ${f1(cy)}) scale(${f1(s)}) translate(${f1(-cx)} ${f1(-cy)})"><g fill="${C.cream}" filter="url(#shd)"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>${p}${dots}</g>${inner}</g>`;}
+// label harga (kertas + tali)
+function tag(x,y,txt,rot,k,size=30){if(k<=0)return'';const w=txt.length*size*.74+size*1.6,h=size*1.9;const sw=Math.sin(k*9)*6*(1-k);
+  return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(rot+sw)})" opacity="${f1(Math.min(1,k*3))}"><path d="M0,0 L${f1(size*.9)},${f1(-h/2)} L${f1(w)},${f1(-h/2)} L${f1(w)},${f1(h/2)} L${f1(size*.9)},${f1(h/2)} Z" fill="${C.yel}" filter="url(#shd)"/><circle cx="${f1(size*.75)}" cy="0" r="${f1(size*.16)}" fill="${C.ink}"/>${text(txt,size*1.35,size*.36,size,{col:C.ink,ls:1})}</g>`;}
+function folder(x,y,w,h,rot,label,k,o={}){if(k<=0)return'';return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${rot}) scale(${f1(eob(clamp(k)))})"><g filter="url(#shd)"><path d="M${-w/2},${-h/2+28} L${-w/2},${-h/2} L${-w/2+w*.35},${-h/2} L${-w/2+w*.4},${-h/2+28} L${w/2},${-h/2+28} L${w/2},${h/2} L${-w/2},${h/2} Z" fill="#d8b77a"/></g>${text(label,-w/2+30,-h/2+90,30,{col:C.ink,ls:2})}${o.inner||''}</g>`;}
+// kertas bergaris + daftar tulisan tangan
+function notebook(x,y,w,h,rot,inner){let l='';for(let yy=70;yy<h-10;yy+=46)l+=`<line x1="${-w/2+16}" y1="${-h/2+yy}" x2="${w/2-16}" y2="${-h/2+yy}" stroke="#9fb6c8" stroke-width="1.6" opacity=".7"/>`;
+  return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${rot})"><g filter="url(#shd)">${torn(-w/2,-h/2,w,h,77,'#f7f3e8',{j:3,tt:1})}</g>${l}<line x1="${-w/2+62}" y1="${-h/2}" x2="${-w/2+62}" y2="${h/2}" stroke="#d98b8b" stroke-width="2" opacity=".8"/>${inner}</g>`;}
+function check(x,y,k,col=C.red){return stroke(`M${x-14},${y-4} L${x-3},${y+10} L${x+20},${y-20}`,60,k,col,7);}
+function cross(x,y,s,k,col=C.red){return stroke(`M${x-s},${y-s} L${x+s},${y+s}`,s*3,k,col,7)+stroke(`M${x+s},${y-s} L${x-s},${y+s}`,s*3,K(k,.5,.5)*2,col,7);}
+// meteran (gauge) 0..1
+function meter(cx,cy,r,v,label,k=1){if(k<=0)return'';const arc=(a0,a1,col)=>{const p0=[cx+Math.cos(a0)*r,cy+Math.sin(a0)*r],p1=[cx+Math.cos(a1)*r,cy+Math.sin(a1)*r];return `<path d="M${f1(p0[0])},${f1(p0[1])} A${r},${r} 0 0 1 ${f1(p1[0])},${f1(p1[1])}" stroke="${col}" stroke-width="${r*.22}" fill="none"/>`;};
+  const a=Math.PI+clamp(v)*Math.PI;
+  return `<g opacity="${f1(k)}"><g filter="url(#shd)">${arc(Math.PI,Math.PI*1.45,'#8a8f86')}${arc(Math.PI*1.45,Math.PI*1.72,C.yel)}${arc(Math.PI*1.72,Math.PI*2,C.red)}</g><line x1="${cx}" y1="${cy}" x2="${f1(cx+Math.cos(a)*r*.92)}" y2="${f1(cy+Math.sin(a)*r*.92)}" stroke="${C.ink}" stroke-width="9" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="16" fill="${C.ink}"/>${text(label,cx,cy+60,30,{anchor:'middle',col:o2col(label)})}</g>`;}
+const o2col=()=>C.ink;
+// timbangan
+function balance(cx,cy,tilt,left,right){const a=tilt*Math.PI/180,L=230;const lx=cx-Math.cos(a)*L,ly=cy-Math.sin(a)*L,rx=cx+Math.cos(a)*L,ry=cy+Math.sin(a)*L;
+  const pan=(x,y,inner)=>`<line x1="${f1(x)}" y1="${f1(y)}" x2="${f1(x-70)}" y2="${f1(y+130)}" stroke="${C.ink}" stroke-width="3"/><line x1="${f1(x)}" y1="${f1(y)}" x2="${f1(x+70)}" y2="${f1(y+130)}" stroke="${C.ink}" stroke-width="3"/><path d="M${f1(x-95)},${f1(y+130)} Q${f1(x)},${f1(y+175)} ${f1(x+95)},${f1(y+130)} Z" fill="#b8963f" filter="url(#shd)"/><g transform="translate(${f1(x)} ${f1(y+128)})">${inner}</g>`;
+  return `<rect x="${cx-10}" y="${cy}" width="20" height="300" fill="${C.ink}"/><rect x="${cx-90}" y="${cy+290}" width="180" height="22" fill="${C.ink}"/><line x1="${f1(lx)}" y1="${f1(ly)}" x2="${f1(rx)}" y2="${f1(ry)}" stroke="${C.ink}" stroke-width="12" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="16" fill="${C.red}"/>${pan(lx,ly,left)}${pan(rx,ry,right)}`;}
+function keyhole(cx,cy,s){return `M${cx},${cy-60*s} a${50*s},${50*s} 0 1 1 -0.1,0 Z M${cx-28*s},${cy+20*s} L${cx-55*s},${cy+150*s} L${cx+55*s},${cy+150*s} L${cx+28*s},${cy+20*s} Z`;}
+// jeruji besi turun
+function bars(x0,x1,ytop,ybot,k,n=9){const y=lerp(ytop-(ybot-ytop)-40,ytop,eo(clamp(k)));let g='';for(let i=0;i<n;i++){const x=lerp(x0,x1,i/(n-1));g+=`<rect x="${f1(x-9)}" y="${f1(y)}" width="18" height="${f1(ybot-ytop+40)}" fill="#2a2f38"/><rect x="${f1(x-9)}" y="${f1(y)}" width="5" height="${f1(ybot-ytop+40)}" fill="#59606b"/>`;}
+  return `<g filter="url(#shd)">${g}<rect x="${x0-30}" y="${f1(y+30)}" width="${x1-x0+60}" height="22" fill="#2a2f38"/><rect x="${x0-30}" y="${f1(y+(ybot-ytop)*.62)}" width="${x1-x0+60}" height="22" fill="#2a2f38"/></g>`;}
+// tirai teater
+function curtain(k){const o=eio(clamp(k))*700;let g='';for(const side of [-1,1]){const x=side<0?-o:640+o;let folds='';for(let i=0;i<8;i++)folds+=`<rect x="${f1(x+i*80)}" y="-40" width="40" height="${H+80}" fill="#000" opacity=".16"/>`;g+=`<g><rect x="${f1(x)}" y="-40" width="640" height="${H+80}" fill="#8f1d16"/>${folds}</g>`;}
+  return g+`<path d="M-40,-40 L${W+40},-40 L${W+40},60 Q640,120 -40,60 Z" fill="#6e140f"/>`;}
+// cetak foto (polaroid)
+function print(src,x,y,w,h,rot,o={}){const b=o.border??12,bb=o.cap?44:b;return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(rot)}) scale(${f1(o.s??1)})" opacity="${o.op??1}"><g filter="url(#shd)"><rect x="${f1(-w/2-b)}" y="${f1(-h/2-b)}" width="${f1(w+2*b)}" height="${f1(h+b+bb)}" fill="${C.cream}"/></g>${photo(src,-w/2,-h/2,w,h,o.filter||'duoN',o.align||'xMidYMid')}${o.cap?text(o.cap,-w/2,h/2+30,o.capSize||17,{font:'Special Elite',col:'#4d473c'}):''}${o.pin?pin(0,-h/2-b+4):''}</g>`;}
+function magnifier(x,y,r,rot=30){return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${rot})" filter="url(#shd)"><rect x="-10" y="${r}" width="20" height="${r*1.4}" rx="6" fill="#4a2e1c"/><circle r="${r}" fill="#dfeef3" opacity=".35"/><circle r="${r}" fill="none" stroke="#2b2b2b" stroke-width="12"/></g>`;}
+function revolver(x,y,s,rot){return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})" filter="url(#shd)"><path d="M-150,-30 L60,-30 L70,-46 L90,-46 L95,-30 L120,-30 L120,10 L20,10 L10,40 L-20,40 L-30,15 L-60,15 L-80,110 L-150,110 L-120,10 L-150,10 Z" fill="${C.ink}"/><circle cx="-20" cy="-8" r="30" fill="#2c313a"/></g>`;}
+function idcard(x,y,rot,k,o={}){if(k<=0)return'';return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${f1(eob(clamp(k)))})"><g filter="url(#shd)"><rect x="-230" y="-140" width="460" height="280" rx="10" fill="#e9dfc2"/></g><rect x="-230" y="-140" width="460" height="46" rx="10" fill="#3d5a73"/>${text('CARTE D’IDENTITÉ',-210,-108,20,{font:'Special Elite',col:C.cream,ls:3})}
+  <svg x="-210" y="-80" width="150" height="190" viewBox="40 0 232 300" preserveAspectRatio="xMidYMin slice"><image href="cut/lustig2.png" width="312" height="528" filter="url(#bw)"/></svg><rect x="-210" y="-80" width="150" height="190" fill="none" stroke="#6b6457" stroke-width="2"/>
+  ${text('NOM :',-40,-50,18,{font:'Special Elite',col:'#4d473c'})}${text(o.name||'V. LUSTIG',-40,-14,28,{col:C.ink})}${[0,1,2].map(i=>`<rect x="-40" y="${20+i*30}" width="${[220,180,200][i]}" height="5" fill="#8d8a80"/>`).join('')}${o.inner||''}</g>`;}
+function receipt(x,y,rot,k,rows,inner=''){if(k<=0)return'';const h=110+rows.length*48;return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${f1(eob(clamp(k)))})"><g filter="url(#shd)">${torn(-200,-h/2,400,h,88,C.cream,{j:3,bb:1})}</g>${text('KUITANSI',0,-h/2+52,30,{anchor:'middle',ls:4})}<rect x="-170" y="${-h/2+70}" width="340" height="3" fill="${C.ink}"/>${rows.map((r,i)=>text(r[0],-170,-h/2+116+i*48,20,{font:'Special Elite',col:'#4d473c'})+text(r[1],170,-h/2+116+i*48,22,{anchor:'end'})).join('')}${inner}</g>`;}
+function spotlight(cx,k){if(k<=0)return'';return `<polygon points="${cx-40},-40 ${cx+40},-40 ${cx+170},640 ${cx-170},640" fill="#fff6d8" opacity="${f1(.22*k)}"/><ellipse cx="${cx}" cy="640" rx="170" ry="26" fill="#fff6d8" opacity="${f1(.25*k)}"/>`;}
+function route(x1,y1,x2,y2,k,lift=160){const mx=(x1+x2)/2,my=Math.min(y1,y2)-lift;const d=`M${x1},${y1} Q${mx},${my} ${x2},${y2}`;const L=Math.hypot(x2-x1,y2-y1)*1.3;
+  return `<path d="${d}" fill="none" stroke="${C.red}" stroke-width="6" stroke-dasharray="14 12" stroke-linecap="round" mask="url(#rm${Math.round(x1)})"/><mask id="rm${Math.round(x1)}"><path d="${d}" fill="none" stroke="#fff" stroke-width="12" stroke-dasharray="${f1(L)}" stroke-dashoffset="${f1(L*(1-clamp(k)))}"/></mask>`;}
+function quote(lines,x,y,size,k,o={}){return lines.map((l,i)=>`<g opacity="${f1(K(k,i*.25,.3))}">${text(l,x,y+i*size*1.25,size,{anchor:o.anchor||'middle',col:o.col||C.ink,font:o.font})}</g>`).join('');}
+// highlight stabilo di belakang teks
+function hilite(x,y,w,h,k,col=C.yel){if(k<=0)return'';return `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w*eo(clamp(k)))}" height="${h}" fill="${col}" opacity=".85" transform="rotate(-1 ${x} ${y})"/>`;}
+function gridbg(){let g='';for(let x=0;x<=W;x+=40)g+=`<line x1="${x}" y1="-40" x2="${x}" y2="${H+40}" stroke="${C.grid}" stroke-width="1" opacity=".35"/>`;for(let y=0;y<=H;y+=40)g+=`<line x1="-40" y1="${y}" x2="${W+40}" y2="${y}" stroke="${C.grid}" stroke-width="1" opacity=".35"/>`;return g;}
+function docpaper(x,y,rot,s,head,title,k,inner=''){if(k<=0)return'';return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(rot)}) scale(${f1(s*lerp(.6,1,eob(clamp(k))))})" opacity="${f1(Math.min(1,k*3))}"><g filter="url(#shd)"><rect x="-130" y="-170" width="260" height="340" fill="${C.cream}"/></g>${text(head,0,-125,14,{font:'Special Elite',anchor:'middle',ls:2})}${text(title,0,-90,24,{anchor:'middle',col:C.red})}${[0,1,2,3,4,5].map(i=>`<rect x="-100" y="${-60+i*26}" width="${i==5?100:200}" height="5" fill="#8d8a80"/>`).join('')}${inner}</g>`;}
