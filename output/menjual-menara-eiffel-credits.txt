@@ -29,3 +29,26 @@ TAMBAHAN UNTUK VERSI LENGKAP v3 (semua bab, gaya pilot)
 - Musik: "Parade of the Wooden Soldiers" (Leon Jessel), dibawakan United States Marine Band — Internet Archive (archive.org/details/ParadeOfTheWoodenSoldiers_513)
 - Koran "QUOTIDIEN", dokumen, kartu identitas, kuitansi, dan kontrak di video adalah rekonstruksi/ilustrasi, bukan dokumen asli.
 - Bed musik synth & semua efek suara dibuat secara prosedural (kode), bukan sampel berhak cipta.
+
+TAMBAHAN UNTUK v4 (480p)
+Footage & foto
+- La Tour (film, René Clair, 1928) — Internet Archive, public domain (gambar saja)
+- Seeing Paris (film, Burton Holmes, ±1920) — Prelinger Archives via Internet Archive, public domain (gambar saja)
+- Poster buronan Victor Lustig (U.S. Bureau of Investigation / Secret Service, 1935) — Wikimedia Commons, karya pemerintah AS, public domain
+- Foto identifikasi Victor Lustig, 1935 — U.S. National Archives via Wikimedia Commons, public domain
+- Shipping Board signing (Harris & Ewing) — Library of Congress, loc.gov/item/2016855193, no known restrictions (dipakai sebagai foto ilustrasi "penandatanganan")
+Musik
+- Erik Satie, Gnossienne No. 1, Gnossienne No. 3, Gymnopédie No. 1 — rekaman piano oleh Rafi Simcha, CC BY 3.0 (Wikimedia Commons)
+Efek suara (semua CC0 / public domain, dari OpenGameArt.org)
+- "50 RPG sound effects" & "Interface Sounds" — Kenney (CC0)
+- "RPG Sound Pack" & "Swishes Sound Pack" — artisticdude (CC0)
+- "Typewriter sounds" — Cassie-OrbitGames (CC0)
+- "Various paper sound effects" — Luckius (CC0)
+- "202 More Sound Effects" — OwlishMedia (CC0)
+- "100 CC0 SFX" & "100 CC0 SFX #2" — rubberduck (CC0)
+- "Ticking clock" — bart (CC0)
+- "Camera" — themightyglider (CC0)
+- "Crowd shouting/speaking ambience" — StarNinjas (CC0)
+- "High traffic road sounds" — IgnasD (CC0)
+- Klakson kapal, dentuman, riser, dan beberapa aksen lain tetap dibuat secara prosedural (kode).
+Catatan: catatan "Bed musik synth & semua efek suara dibuat secara prosedural" di atas berlaku untuk v3; di v4 bed synth diganti rekaman Satie dan sebagian besar SFX diganti rekaman asli CC0.
