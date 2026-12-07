@@ -10,8 +10,8 @@ import {
 export const HOUR = 1.6;
 export const DURATION = 29;
 const hourAt = (t: number) => clamp((t - T0) / HOUR, 0, 11);
-const TM = (x: number) => 1 + (x - 1) * (HOUR / 0.9); // map v5 timeline seconds
-const FS = 9; // shift for the final statement
+export const TM = (x: number) => 1 + (x - 1) * (HOUR / 0.9); // map v5 timeline seconds
+export const FS = 9; // shift for the final statement
 export {FPS};
 const D = Math.PI / 180;
 const WHITE = '#f7f7fa';
@@ -350,7 +350,7 @@ const PopBubble: React.FC<{x: number; y: number; text: string; danger?: boolean;
 
 // ======================================================================= panel
 const CH = 500;
-const Panel: React.FC<{solo: boolean; t: number; x: number; delay: number}> = ({solo, t, x, delay}) => {
+export const Panel: React.FC<{solo: boolean; t: number; x: number; delay: number}> = ({solo, t, x, delay}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const h = hourAt(t);
