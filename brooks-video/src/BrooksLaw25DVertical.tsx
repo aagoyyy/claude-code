@@ -3,6 +3,8 @@ import {AbsoluteFill, Audio, interpolate, staticFile, useCurrentFrame} from 'rem
 import {Background, Bokeh, Cap, FENCE_H, GRAIN, Particles, RED, RED_D, Words, clamp, easeIO, easeOut, fontCss, mono, sans, useFonts} from './BrooksLaw';
 import {DURATION, FPS, FS, Panel, TM} from './BrooksLaw25D';
 
+// Instagram safe zone (Reels/Stories): keep everything inside y 250..1550 (top UI ~250 px, caption/buttons ~370 px at the bottom)
+// and x 60..960 (action buttons on the right). Title, both panels and captions are laid out inside that box.
 // 9:16 (1080x1920) version of the stickman video. Same scene, same timeline, same animation: the two panels are stacked
 // (alone on top, helpers below) instead of side by side, and the captions / final statement are re-laid out for the tall frame.
 export const BrooksLaw25DVertical: React.FC = () => {
@@ -16,8 +18,9 @@ export const BrooksLaw25DVertical: React.FC = () => {
   const camX = interpolate(t, [0, 12.6 + FS], [-8, 8], {extrapolateRight: 'clamp'});
   const stageOpacity = interpolate(finalIn, [0, 1], [1, 0.18]);
   const stageScale = interpolate(finalIn, [0, 1], [1, 0.93]);
-  const PS = 1.1;                                   // panel scale: 880 * 1.1 = 968 px wide in a 1080 frame
-  const capShift = 830;                             // Cap sits at top:790 in the 16:9 layout -> move it under the panels
+  const PS = 0.92;                                  // panel scale: 880 * 0.92 = 810 px wide, x 135..945 (inside the safe zone)
+  const Y1 = 345, GAP = 45, Y2 = Y1 + 500 * PS + GAP;
+  const capShift = 570;                             // Cap sits at top:790 in the 16:9 layout -> 1360..1520, above the bottom UI
   return (
     <AbsoluteFill style={{background: '#0a0406', opacity: fadeOut, overflow: 'hidden'}}>
       <style>{fontCss}</style>
@@ -86,14 +89,14 @@ export const BrooksLaw25DVertical: React.FC = () => {
             <feMerge><feMergeNode in="b" /><feMergeNode in="b" /></feMerge>
           </filter>
         </defs>
-            <g transform={`translate(${(1080 - 880 * PS) / 2},330) scale(${PS})`}>
+            <g transform={`translate(${(1080 - 880 * PS) / 2},${Y1}) scale(${PS})`}>
               <Panel solo t={t} x={0} delay={0.2} />
             </g>
-            <g transform={`translate(${(1080 - 880 * PS) / 2},${330 + 500 * PS + 110}) scale(${PS})`}>
+            <g transform={`translate(${(1080 - 880 * PS) / 2},${Y2}) scale(${PS})`}>
               <Panel solo={false} t={t} x={0} delay={0.45} />
             </g>
           </svg>
-          <div style={{position: 'absolute', top: 160, left: 0, right: 0, textAlign: 'center', opacity: intro}}>
+          <div style={{position: 'absolute', top: 268, left: 0, right: 0, textAlign: 'center', opacity: intro}}>
             <div style={{fontFamily: sans, fontWeight: 300, fontSize: 30, letterSpacing: interpolate(intro, [0, 1], [30, 12]), color: 'rgba(255,255,255,0.8)', textTransform: 'uppercase', filter: `blur(${(1 - intro) * 8}px)`}}>
               How <span style={{color: RED, fontWeight: 600, textShadow: '0 0 18px rgba(255,31,61,.8)'}}>Brooks's Law</span> works
             </div>
